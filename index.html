@@ -296,6 +296,8 @@ async function sendLink(b){
   try{localStorage.setItem(PEND,JSON.stringify(pend))}catch(e){}
   const {error:pe}=await SB.rpc('save_pending_registration',{p_email:S.email.trim().toLowerCase(),p_payload:pend});
   if(pe){b.disabled=false;b.textContent='Try again';return fail(pe)}
+  const {data:{session:cur}}=await SB.auth.getSession();
+  if(cur&&(cur.user.email||'').toLowerCase()===S.email.trim().toLowerCase()){started=true;return finish(cur)}
   const {error}=await SB.auth.signInWithOtp({email:S.email.trim().toLowerCase(),options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}});
   if(error){b.disabled=false;b.textContent='Try again';return fail(error)}
   msg(`<div class="tick">✉</div><h2 id="sheetTitle">Check your email.</h2>`,`<p class="sub">We sent a confirmation link to <b>${esc(S.email)}</b>. Open it on any device to finish your registration. The link works for 1 hour.</p>`);
@@ -307,7 +309,7 @@ async function finish(session){
   if(existing&&existing.length){try{localStorage.removeItem(PEND)}catch(e){}
     return msg(`<div class="tick">✓</div><h2 id="sheetTitle">You're registered.</h2>`,`<p class="sub"><b>${esc(existing[0].name)}</b> is saved and ${existing[0].status==='live'?'live':'waiting for review'}.</p>`,docsBox())}
   if(!p||!p.S){const {data}=await SB.rpc('get_pending_registration');if(data&&data.S)p=data}
-  if(!p||!p.S)return msg(`<h2 id="sheetTitle">Email confirmed.</h2>`,`<p class="sub">We couldn't find your registration form. It may be older than 7 days. Please fill it in again.</p>`,`<button type="button" class="btn" id="closeS">Start</button>`);
+  if(!p||!p.S){if(!fromLink)return;return msg(`<h2 id="sheetTitle">Email confirmed.</h2>`,`<p class="sub">We couldn't find your registration form. It may be older than 7 days. Please fill it in again.</p>`,`<button type="button" class="btn" id="closeS">Start</button>`)}
   const s=p.S;
   if((s.email||'').trim().toLowerCase()!==email)return fail('The confirmed email does not match the email in your form.');
   msg(`<h2 id="sheetTitle">Saving your registration…</h2>`,'');
@@ -343,7 +345,7 @@ async function uploadDocs(b){
   m.textContent=`${ok} of ${fs.length} uploaded.`;b.disabled=false;
   if(ok&&(t==='Catalogue'||t==='Company profile'))SB.functions.invoke('supplier-check',{body:{supplier_id:sup.id,trigger:'document upload'}}).catch(()=>{});
 }
-let started=false;
+let started=false,fromLink=/access_token|code=|error_description/.test(location.href);
 if(SB){SB.auth.getSession().then(({data:{session}})=>{if(/access_token|code=|error_description/.test(location.href)){const err=new URLSearchParams(location.hash.slice(1)||location.search).get('error_description');history.replaceState(null,'',location.pathname);if(err&&!session)return fail(err)}
   if(session&&!started){started=true;finish(session)}});}
 
