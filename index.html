@@ -292,10 +292,13 @@ const fail=e=>msg(`<h2 id="sheetTitle">Something went wrong.</h2>`,`<p class="su
 async function sendLink(b){
   if(!SB)return fail('Could not reach the server. Check your connection and try again.');
   b.disabled=true;b.textContent='Sending…';
-  try{localStorage.setItem(PEND,JSON.stringify({S:{...S,files:[],cat:[]},plan,at:Date.now()}))}catch(e){}
+  const pend={S:{...S,files:[],cat:[]},plan,at:Date.now()};
+  try{localStorage.setItem(PEND,JSON.stringify(pend))}catch(e){}
+  const {error:pe}=await SB.rpc('save_pending_registration',{p_email:S.email.trim().toLowerCase(),p_payload:pend});
+  if(pe){b.disabled=false;b.textContent='Try again';return fail(pe)}
   const {error}=await SB.auth.signInWithOtp({email:S.email.trim().toLowerCase(),options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}});
   if(error){b.disabled=false;b.textContent='Try again';return fail(error)}
-  msg(`<div class="tick">✉</div><h2 id="sheetTitle">Check your email.</h2>`,`<p class="sub">We sent a confirmation link to <b>${esc(S.email)}</b>. Open it <b>on this same device and browser</b> to finish your registration.</p>`);
+  msg(`<div class="tick">✉</div><h2 id="sheetTitle">Check your email.</h2>`,`<p class="sub">We sent a confirmation link to <b>${esc(S.email)}</b>. Open it on any device to finish your registration. The link works for 1 hour.</p>`);
 }
 async function finish(session){
   let p;try{p=JSON.parse(localStorage.getItem(PEND))}catch(e){}
@@ -303,7 +306,8 @@ async function finish(session){
   const {data:existing}=await SB.from('suppliers').select('id,name,status').limit(1);
   if(existing&&existing.length){try{localStorage.removeItem(PEND)}catch(e){}
     return msg(`<div class="tick">✓</div><h2 id="sheetTitle">You're registered.</h2>`,`<p class="sub"><b>${esc(existing[0].name)}</b> is saved and ${existing[0].status==='live'?'live':'waiting for review'}.</p>`,docsBox())}
-  if(!p||!p.S)return msg(`<h2 id="sheetTitle">Email confirmed.</h2>`,`<p class="sub">We couldn't find your form on this device. Please fill it in again on this device, then confirm.</p>`,`<button type="button" class="btn" id="closeS">Start</button>`);
+  if(!p||!p.S){const {data}=await SB.rpc('get_pending_registration');if(data&&data.S)p=data}
+  if(!p||!p.S)return msg(`<h2 id="sheetTitle">Email confirmed.</h2>`,`<p class="sub">We couldn't find your registration form. It may be older than 7 days. Please fill it in again.</p>`,`<button type="button" class="btn" id="closeS">Start</button>`);
   const s=p.S;
   if((s.email||'').trim().toLowerCase()!==email)return fail('The confirmed email does not match the email in your form.');
   msg(`<h2 id="sheetTitle">Saving your registration…</h2>`,'');
@@ -319,6 +323,7 @@ async function finish(session){
     const ap=[...(s.appr||[]).map(n=>({supplier_id:sid,kind:'approval',name:n})),...(s.certs||[]).map(n=>({supplier_id:sid,kind:'certificate',name:n}))];
     if(ap.length){const {error}=await SB.from('supplier_approvals').insert(ap);if(error)throw error}
     try{localStorage.removeItem(PEND);localStorage.removeItem(KEY)}catch(e){}
+    await SB.rpc('clear_pending_registration');
     msg(`<div class="tick">✓</div><h2 id="sheetTitle">You're registered.</h2>`,`<p class="sub"><b>${esc(s.co.name)}</b> is saved. Your profile goes live after review.${p.plan&&p.plan!=='Free'?` We'll contact you about your <b>${esc(p.plan)}</b> upgrade.`:''}</p>`,docsBox());
   }catch(e){fail(e)}
 }
