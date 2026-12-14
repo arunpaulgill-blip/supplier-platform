@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Supplier Registration</title>
+<meta name="claude:search" content="A live step-by-step supplier registration form for an industrial oil, gas and petrochemical supplier network. Suppliers enter company details, a verified company email, one of seven supplier types, up to three product or service categories from a 71-item taxonomy, core products with category-specific details, regions served, approvals and certificates, or services with cities covered, then choose a free listing or a paid Gold or Sponsored upgrade. Clean, minimal Apple-style onboarding wizard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, premium, quiet confidence — Apple onboarding
+   IDEA: a product setup flow, one question group per screen
+   PICTURE: the live form card itself, centred, with a slim progress rail
+   COLOUR and TYPE: white / #f5f5f7 grounds, ink #1d1d1f, Apple blue #0071e3; SF Pro via system stack, Inter fallback
+   LAYOUT: thin top bar, big headline, one card per step, pill buttons */
+:root{color-scheme:light dark;--bg:#f5f5f7;--card:#fff;--ink:#1d1d1f;--mut:#6e6e73;--line:#d2d2d7;--field:#fff;--blue:#0071e3;--soft:#e8f1fc;--red:#d70015;--green:#1d8a3a;--gold:#a8741a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--card:#1c1c1e;--ink:#f5f5f7;--mut:#a1a1a6;--line:#38383a;--field:#2c2c2e;--blue:#2997ff;--soft:#0a2a4a;--red:#ff453a;--green:#30d158;--gold:#e3b04b}}
+:root[data-theme=dark]{--bg:#000;--card:#1c1c1e;--ink:#f5f5f7;--mut:#a1a1a6;--line:#38383a;--field:#2c2c2e;--blue:#2997ff;--soft:#0a2a4a;--red:#ff453a;--green:#30d158;--gold:#e3b04b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.47 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:#fffc;backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line)}
+.bar .in{max-width:980px;margin:0 auto;padding:12px 22px;display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.mark{font-weight:600;letter-spacing:-.01em}
+.mark i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--blue);margin-right:8px;vertical-align:1px}
+.bar a{color:var(--mut);text-decoration:none}
+</style>
+<header class="bar"><div class="in"><span class="mark"><i></i>Supplier Network</span><a href="#top">Supplier registration</a></div></header>
+
+<style>
+.hero{text-align:center;padding:clamp(40px,7vw,80px) 22px 22px;max-width:760px;margin:0 auto}
+.hero h1{font-size:clamp(34px,6vw,52px);line-height:1.06;font-weight:700}
+.hero p{color:var(--mut);font-size:clamp(17px,2.2vw,21px);margin:14px auto 0;max-width:34ch}
+.proto{font-size:13px;color:var(--mut);margin-top:12px}
+</style>
+<section class="hero" id="top">
+  <h1>List your company.<br>Get found by Gulf buyers.</h1>
+  <p>Free registration for oil, gas and petrochemical suppliers. Takes about 5 minutes.</p>
+  <div class="proto">Test version. Registrations are saved for review.</div>
+</section>
+
+<style>
+.wrap{max-width:680px;margin:0 auto;padding:8px 16px 80px}
+.rail{display:flex;gap:6px;margin:8px 4px 18px}
+.rail span{flex:1;height:4px;border-radius:2px;background:var(--line);transition:background .3s}
+.rail span.on{background:var(--blue)}
+.steplbl{font-size:13px;color:var(--mut);margin:0 4px 10px;display:flex;justify-content:space-between}
+.card{background:var(--card);border-radius:22px;padding:clamp(22px,4vw,40px);box-shadow:0 2px 30px #0000000d}
+.card h2{font-size:clamp(24px,3.6vw,32px);font-weight:600;line-height:1.12}
+.card .sub{color:var(--mut);margin:6px 0 26px;font-size:16px}
+.f{margin-bottom:18px}
+.f label,.lbl{display:block;font-size:14px;font-weight:500;margin-bottom:7px}
+.f label em,.lbl em{font-style:normal;color:var(--mut);font-weight:400}
+input[type=text],input[type=email],input[type=url],input[type=tel],input[type=number],select,textarea{width:100%;min-height:48px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--field);font-size:16px;transition:border-color .2s,box-shadow .2s}
+textarea{min-height:90px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px #0071e326}
+.err{color:var(--red);font-size:13px;margin-top:6px;display:none}
+.f.bad .err{display:block}.f.bad input,.f.bad select{border-color:var(--red)}
+.ok{color:var(--green);font-size:13px;margin-top:6px}
+.warn{color:var(--gold);font-size:13px;margin-top:6px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:0 14px}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-top:28px;gap:12px}
+.btn{min-height:44px;padding:0 22px;border-radius:980px;border:0;background:var(--blue);color:#fff;font-size:16px;font-weight:500;cursor:pointer;transition:filter .2s}
+.btn:hover{filter:brightness(1.08)}.btn:focus-visible,.chip:focus-visible,.opt:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn.ghost{background:none;color:var(--blue);padding:0 6px}
+.btn[disabled]{opacity:.35;cursor:default}
+</style>
+<main class="wrap">
+  <div class="steplbl"><span id="stepName"></span><span id="stepNum"></span></div>
+  <div class="rail" id="rail"></div>
+  <form class="card" id="form" novalidate>
+    <div id="panel"></div>
+    <div class="nav"><button type="button" class="btn ghost" id="back">Back</button><button type="submit" class="btn" id="next">Continue</button></div>
+  </form>
+</main>
+
+<style>
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:14px;align-items:flex-start;text-align:left;width:100%;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--field);cursor:pointer;transition:border-color .2s,background .2s}
+.opt b{display:block;font-weight:600;font-size:16px}.opt small{color:var(--mut);font-size:14px}
+.opt.on{border-color:var(--blue);background:var(--soft)}
+.opt .dot{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);margin-top:2px;display:grid;place-items:center}
+.opt.on .dot{border-color:var(--blue);background:var(--blue)}
+.opt.on .dot::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 16px;border-radius:980px;border:1px solid var(--line);background:var(--field);font-size:15px;cursor:pointer;transition:all .2s}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.chip[disabled]{opacity:.4;cursor:default}
+.count{font-size:13px;color:var(--mut);margin:8px 0 0}
+.prod{border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;position:relative}
+.prod h3{font-size:17px;font-weight:600;margin-bottom:14px}
+.rm{position:absolute;top:10px;right:10px;min-width:44px;min-height:44px;border:0;background:none;color:var(--mut);font-size:20px;cursor:pointer}
+.note{background:var(--soft);border-radius:14px;padding:14px 16px;font-size:14px;margin-bottom:20px}
+.file{font-size:14px;color:var(--mut)}
+.rev{width:100%;border-collapse:collapse;font-size:15px}
+.rev th{text-align:left;font-weight:500;color:var(--mut);padding:10px 12px 10px 0;vertical-align:top;width:38%;white-space:nowrap}
+.rev td{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.rev tr:last-child td{border:0}
+.agree{display:flex;gap:12px;align-items:flex-start;font-size:14px;color:var(--mut);margin-top:22px}
+.agree input{width:22px;height:22px;flex:none;accent-color:var(--blue);margin-top:1px}
+</style>
+
+<style>
+.veil{position:fixed;inset:0;background:#0006;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;align-items:flex-end;justify-content:center;z-index:20;padding:16px}
+.veil.show{display:flex}
+@media(min-width:640px){.veil{align-items:center}}
+.sheet{background:var(--card);border-radius:24px;max-width:560px;width:100%;padding:28px 22px 22px;max-height:92vh;overflow:auto;animation:up .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.sheet h2{font-size:26px;font-weight:600;text-align:center}
+.sheet .sub{text-align:center;color:var(--mut);margin:6px 0 20px}
+.plan .tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;margin-left:6px;vertical-align:2px}
+.tag.g{background:#fbefd9;color:var(--gold)}.tag.s{background:var(--soft);color:var(--blue)}
+.done{text-align:center;padding:30px 0 10px}
+.done .tick{width:64px;height:64px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:34px;margin:0 auto 18px}
+</style>
+<div class="veil" id="veil" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="sheet" id="sheet"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+{
+const KEY='supnet-reg-v2';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FREE=['gmail.com','googlemail.com','yahoo.com','yahoo.co.in','yahoo.co.uk','hotmail.com','outlook.com','live.com','msn.com','icloud.com','me.com','aol.com','proton.me','protonmail.com','yandex.com','yandex.ru','mail.com','gmx.com','gmx.net','zoho.com','rediffmail.com','qq.com','163.com','126.com'];
+const COUNTRIES=['Saudi Arabia','United Arab Emirates','Kuwait','Qatar','Bahrain','Oman','India','China','Italy','Germany','United Kingdom','United States','South Korea','Japan','Turkey','Egypt','Other'];
+const TAX={"mat": {"Valves": {"Gate valve": ["Size", "Pressure class", "Body material", "Trim", "End connection", "Design standard", "Operation (manual/gear/actuated)"], "Globe valve": ["Size", "Pressure class", "Body material", "Trim", "End connection", "Design standard", "Operation"], "Check valve": ["Size", "Pressure class", "Type (swing/lift/dual plate/piston)", "Body material", "End connection", "Design standard"], "Ball valve": ["Size", "Pressure class", "Type (floating/trunnion)", "Bore (full/reduced)", "Body material", "Seat (soft/metal)", "End connection", "Design standard", "Operation"], "Butterfly valve": ["Size", "Pressure class", "Type (concentric/double offset/triple offset)", "Body material", "Seat", "End connection (wafer/lug/flanged)", "Operation"], "Plug valve": ["Size", "Pressure class", "Type (lubricated/sleeved)", "Body material", "End connection", "Operation"], "Control valve": ["Size", "Pressure class", "Make/model", "Body material", "Trim", "Cv", "Actuator type", "Positioner"], "Safety / relief valve": ["Inlet x outlet size", "Set pressure", "Orifice letter", "Body material", "Make/model"], "Actuators and valve spares": ["Make/model/part no", "Type (pneumatic/electric/hydraulic)", "Torque"]}, "Piping": {"Pipe": ["Size (NPS)", "Schedule/thickness", "Material grade", "Type (seamless/ERW/LSAW)", "Ends (PE/BE)", "Coating"], "Buttweld fittings": ["Size", "Schedule", "Material grade", "Type (elbow/tee/reducer/cap)"], "Forged fittings": ["Size", "Rating (3000#/6000#)", "Material grade", "Connection (SW/threaded)"], "Flanges": ["Size", "Pressure class", "Type (WN/SO/blind/SW/LJ)", "Face (RF/RTJ/FF)", "Material grade", "Bore schedule"], "Gaskets": ["Size", "Pressure class", "Type (spiral wound/RTJ/sheet/kammprofile)", "Material (winding/filler/rings)"], "Stud bolts and nuts": ["Diameter x length", "Material grade", "Coating (PTFE/HDG/Xylan)"], "Branch outlets": ["Run x branch size", "Schedule/rating", "Material", "Type (weldolet/sockolet/threadolet)"], "Hoses and expansion joints": ["Size", "Pressure rating", "Material", "End fittings", "Length"], "Non-metallic pipe": ["Size", "Pressure rating", "Material (PVC/CPVC/HDPE/GRE)", "Joint type"]}, "Rotating equipment": {"Centrifugal pumps": ["Make/model", "Flow", "Head", "Power (kW)", "Speed", "Casing material", "Seal type", "Design standard"], "Positive displacement pumps": ["Make/model", "Type (gear/screw/diaphragm/metering)", "Flow", "Pressure", "Material"], "Compressors": ["Make/model", "Type (reciprocating/screw/centrifugal)", "Capacity", "Discharge pressure", "Power"], "Blowers and fans": ["Make/model", "Flow", "Pressure", "Power", "Material"], "Electric motors": ["Make/model", "Power (kW)", "Voltage", "Speed", "Frame size", "Ex rating", "Efficiency class"], "Gearboxes and couplings": ["Make/model", "Power", "Ratio", "Type"], "OEM spares": ["Make/model of equipment", "Part number", "Part name (impeller, bearing, wear ring, valve plate)"]}, "Instrumentation": {"Gauges": ["Range", "Dial size", "Connection", "Material", "Accuracy", "Type (pressure/temperature/DP)"], "Transmitters": ["Make/model", "Type (pressure/DP/temperature/level)", "Range", "Output (4-20 mA HART)", "Ex rating", "Wetted material"], "Flow meters": ["Make/model", "Type (magnetic/coriolis/vortex/ultrasonic/orifice)", "Size", "Range", "Output"], "Level instruments": ["Make/model", "Type (radar/guided wave/float/gauge glass)", "Range", "Connection"], "Analyzers and gas detectors": ["Make/model", "Measured gas or property", "Range", "Ex rating"], "Temperature elements": ["Type (RTD/thermocouple)", "Thermowell material", "Length", "Connection"], "Tube fittings and tubing": ["Size (OD)", "Material", "Type (compression/twin ferrule)", "Wall thickness"], "Control system parts": ["Make/model", "Part number", "System (PLC/DCS/ESD)"], "Instrument valves and manifolds": ["Size", "Pressure rating", "Material", "Connection (NPT/compression)", "Type (needle/2-way/3-way/5-way)"]}, "Filtration": {"Filter cartridges": ["Make/part number", "Micron rating", "Media", "Length/diameter", "End cap", "O-ring material"], "Filter bags": ["Size", "Micron rating", "Material", "Ring type"], "Filter housings / vessels": ["Size", "Pressure rating", "Material", "Number of elements"], "Strainers": ["Size", "Pressure class", "Type (Y/basket/T/temporary)", "Mesh", "Material"], "Separators and coalescers": ["Make/part number", "Flow", "Pressure rating", "Media"], "Air and dust filters": ["Make/part number", "Size", "Efficiency class", "Media"]}, "Seals and tank parts": {"Mechanical seals": ["Make/model/part no", "Shaft size", "Arrangement / API plan", "Face materials", "Elastomer"], "Seal support systems": ["Make/model", "API plan", "Pressure rating"], "Gland packing and O-rings": ["Size", "Material", "Cross section"], "Floating roof seals": ["Tank diameter", "Type (primary/secondary/wiper)", "Material"], "Tank vents and fittings": ["Size", "Set pressure/vacuum", "Material", "Type (PVRV/breather/flame arrestor/hatch)"]}, "Electrical": {"Cables": ["Voltage", "Cores x size", "Conductor", "Insulation", "Armour", "Type (power/control)"], "Cable glands and accessories": ["Size", "Type", "Ex rating", "Material"], "Switchgear and MCC": ["Voltage", "Current rating", "Type", "Make/model"], "Transformers": ["kVA", "Voltage ratio", "Type (oil/dry)", "Make"], "Ex-rated lighting and junction boxes": ["Ex rating (zone, gas group, T-class)", "IP rating", "Wattage", "Make/model"], "Cable trays and earthing": ["Size", "Material", "Finish (HDG/SS)", "Type"], "UPS, batteries and drives": ["Make/model", "Rating (kVA/Ah/kW)", "Voltage"]}, "MRO and safety": {"Hand and power tools": ["Make/model", "Size", "Type"], "PPE": ["Type", "Size", "Standard", "Make"], "Lubricants and chemicals": ["Make/product name", "Grade", "Pack size"], "Welding consumables": ["Type", "Size", "AWS class", "Make"], "Lifting equipment": ["Capacity", "Type", "Length", "Certificate"], "General consumables": ["Item", "Size", "Pack size"]}}, "svc": {"Inspection and NDT": {"Inspection and NDT": ["Method (UT/RT/MT/PT/PAUT)", "Cities covered", "Certifications (ASNT, CSWIP)", "Approvals"]}, "Coating and painting": {"Coating and painting": ["Coating system", "Surface prep", "Cities covered", "Certifications (AMPP/NACE)"]}, "Hydrojetting and cleaning": {"Hydrojetting and cleaning": ["Pressure range", "Equipment", "Cities covered", "Type (exchanger/tank/line)"]}, "Scaffolding": {"Scaffolding": ["Type", "Capacity", "Cities covered", "Certified scaffolders"]}, "Calibration": {"Calibration": ["Instrument types", "Lab or on-site", "Accreditation", "Cities covered"]}, "Machining and repair": {"Machining and repair": ["Capability (turning/milling/welding)", "Max size", "Cities covered"]}, "Valve repair and testing": {"Valve repair and testing": ["Valve types", "Max size/class", "Test bench", "Cities covered", "OEM approvals"]}, "Rotating equipment repair": {"Rotating equipment repair": ["Equipment types", "Rewinding", "Balancing", "Cities covered", "OEM approvals"]}, "Heat treatment": {"Heat treatment": ["Method (PWHT, stress relief)", "Cities covered", "Certifications"]}, "Insulation": {"Insulation": ["Type (hot/cold/acoustic)", "Material", "Cladding", "Cities covered"]}, "Cathodic protection": {"Cathodic protection": ["Type (impressed current/sacrificial)", "Survey and install", "Cities covered", "Certifications (AMPP CP)"]}, "Manpower supply": {"Manpower supply": ["Trades (welder, fitter, rigger, technician)", "Certifications", "Cities covered", "Short or long term"]}, "Equipment rental": {"Equipment rental": ["Equipment type", "Capacity", "Cities covered", "With/without operator"]}}};
+const CATS={...TAX.mat,...TAX.svc};
+const isSvc=c=>c in TAX.svc;
+const TYPES=[['Manufacturer','You make the products in your own facility'],['Authorized distributor','You hold an authorization letter from the brand'],['Non-authorized distributor','You supply brands without a formal authorization'],['Stockist','You hold ready stock'],['Trader','You source and supply on order'],['Sourcing agent','You find and source products for buyers across markets'],['Service provider','Inspection, coating, repair, calibration, site services']];
+const CITIES=['Jubail','Dammam','Al Khobar','Dhahran','Ras Tanura','Abqaiq','Riyadh','Jeddah','Yanbu','Rabigh','Hafr Al Batin','Other GCC'];
+const SPECIAL=['Cryogenic','Sour service (NACE)','High temperature','Fire-safe (API 607)','Low emission (ISO 15848)'];
+const REGIONS=['Saudi Arabia','UAE','Kuwait','Qatar','Bahrain','Oman','Iraq','Egypt','India','China','Europe','Americas','Worldwide'];
+const APPROVALS=['SABIC','Saudi Aramco','SATORP','YASREF','Sadara','Ma\'aden','ADNOC','KNPC','QatarEnergy','PDO'];
+const CERTS=['ISO 9001','ISO 14001','ISO 45001','API 6D','API 600','API 6A','API Q1','CE / PED','ATEX','EN 10204 3.1'];
+const STEPS=['Company','Company email','What you do','Core products','Where you work','Approvals','Review'];
+let S={step:0,co:{},email:'',type:'',cats:[],prods:[],regions:[],cities:[],special:[],appr:[],certs:[],files:[],cat:[],agree:false};
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.co)S={...S,...v,files:[],cat:[]}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({...S,files:[],cat:[]}))}catch(e){}};
+const $=id=>document.getElementById(id);
+const panel=$('panel');
+const dom=u=>{try{return new URL(/^https?:/.test(u)?u:'https://'+u).hostname.replace(/^www\./,'').toLowerCase()}catch(e){return''}};
+const field=(id,label,type,val,opt={})=>`<div class="f" id="f-${id}"><label for="${id}">${label}${opt.optional?' <em>optional</em>':''}</label><input id="${id}" type="${type}" value="${esc(val)}" ${opt.ph?`placeholder="${esc(opt.ph)}"`:''} ${opt.ac?`autocomplete="${opt.ac}"`:''}><div class="err">${opt.err||'Required'}</div></div>`;
+const chips=(name,list,sel,max)=>`<div class="chips">${list.map(x=>`<button type="button" class="chip ${sel.includes(x)?'on':''}" data-chip="${name}" data-v="${esc(x)}" aria-pressed="${sel.includes(x)}" ${max&&!sel.includes(x)&&sel.length>=max?'disabled':''}>${esc(x)}</button>`).join('')}</div>`;
+
+const R=[
+()=>`<h2>Tell us about your company.</h2><p class="sub">Use your registered company details.</p>
+${field('name','Company name','text',S.co.name,{ac:'organization',err:'Enter your company name'})}
+<div class="two"><div class="f" id="f-country"><label for="country">Country</label><select id="country"><option value="">Select</option>${COUNTRIES.map(c=>`<option ${S.co.country===c?'selected':''}>${c}</option>`).join('')}</select><div class="err">Choose a country</div></div>
+${field('city','City','text',S.co.city,{err:'Enter a city'})}</div>
+${field('web','Website','url',S.co.web,{ph:'www.yourcompany.com',err:'Enter your company website'})}
+<div class="two">${field('phone','Phone','tel',S.co.phone,{ph:'+966 …',ac:'tel',err:'Enter a phone number'})}
+${field('year','Year founded','number',S.co.year,{optional:1,ph:'e.g. 2008'})}</div>`,
+
+()=>{const d=dom(S.co.web);return`<h2>Your company email.</h2><p class="sub">We send a confirmation link here. It also receives buyer enquiries.</p>
+<div class="note">Company email only. Free email like Gmail, Yahoo or Hotmail can't be used to register as a supplier.</div>
+${field('email','Company email','email',S.email,{ph:d?'name@'+d:'name@yourcompany.com',ac:'email',err:''})}
+<div id="emailHint"></div>`},
+
+()=>`<h2>What do you do?</h2><p class="sub">Choose the one that describes you best.</p>
+<div class="opts" id="f-type">${TYPES.map(([t,d])=>`<button type="button" class="opt ${S.type===t?'on':''}" data-type="${t}" aria-pressed="${S.type===t}"><span class="dot"></span><span><b>${t}</b><small>${d}</small></span></button>`).join('')}</div>
+<div class="err" id="typeErr" style="display:none">Choose one</div>
+<div class="lbl" style="margin-top:28px">Your categories <em>up to 3 in total</em></div>
+<p class="count" style="margin:0 4px 8px">Products</p>
+${chips('cats',Object.keys(TAX.mat),S.cats,3)}
+<p class="count" style="margin:16px 4px 8px">Services</p>
+${chips('cats',Object.keys(TAX.svc),S.cats,3)}
+<p class="count" id="catCount">${S.cats.length} of 3 selected</p>`,
+
+()=>`<h2>Your core products.</h2><p class="sub">List what you actually make, stock or supply regularly.</p>
+<div class="note">Core products only. We check every profile against your website, and anything that isn't core is flagged and removed.</div>
+<div class="note" style="margin-top:10px">Coming soon: upload your catalogue and our AI fills in these details for you to confirm. For now, add the main details. Every detail field is optional.</div>
+<div class="f"><label for="catfile">Catalogue or company profile <em>optional · PDF</em></label><input id="catfile" type="file" multiple accept=".pdf" class="file"><div class="file" id="catList">${S.cat.map(esc).join(', ')}</div></div>
+<div id="prods">${S.prods.map((p,i)=>prodHTML(p,i)).join('')}</div>
+<button type="button" class="btn ghost" id="addProd" style="padding:0">+ Add another</button>
+<div class="err" id="prodErr" style="display:none;margin-top:10px">Add at least one product or service with a type</div>
+${S.cats.some(c=>!isSvc(c))?`<div class="lbl" style="margin-top:22px">Special service capability <em>optional</em></div>${chips('special',SPECIAL,S.special)}<p class="count">Buyers needing these conditions only see suppliers who declare them.</p>`:''}
+<div class="f" style="margin-top:22px"><label for="brands">Brands you make or represent <em>optional</em></label><input id="brands" type="text" value="${esc(S.brands)}" placeholder="e.g. Own brand, or authorized for KSB"></div>`,
+
+()=>{const m=S.cats.some(c=>!isSvc(c)),s=S.cats.some(isSvc);return`<h2>Where do you work?</h2><p class="sub">${m&&s?'Regions you deliver products to, and cities where you do service jobs.':m?'Pick every region you deliver to.':'Pick every city where you do service jobs.'}</p>
+${m?`<div class="lbl">Regions you deliver to</div>${chips('regions',REGIONS,S.regions)}<div class="err" id="regErr" style="display:none;margin-top:8px">Pick at least one region</div>`:''}
+${s?`<div class="lbl" style="margin-top:${m?26:0}px">Cities covered for services</div>${chips('cities',CITIES,S.cities)}<div class="err" id="cityErr" style="display:none;margin-top:8px">Pick at least one city</div>`:''}`},
+
+()=>`<h2>Approvals and certificates.</h2><p class="sub">Optional. Small traders without certificates can still join.</p>
+<div class="lbl">Approved vendor with <em>declared</em></div>
+${chips('appr',APPROVALS,S.appr)}
+<p class="count">Shown to buyers as "declared". Upload proof to show them as approved.</p>
+<div class="lbl" style="margin-top:26px">Certificates</div>
+${chips('certs',CERTS,S.certs)}
+<div class="f" style="margin-top:22px"><label for="docs">Upload documents <em>optional · PDF or image</em></label><input id="docs" type="file" multiple accept=".pdf,image/*" class="file"><div class="file" id="fileList">${S.files.map(f=>esc(f)).join(', ')}</div></div>`,
+
+()=>{const p=S.prods.filter(x=>x.ptype).map(x=>[x.ptype,...Object.values(x.a||{}).filter(Boolean)].join(' · '));
+const row=(k,v)=>`<tr><th>${k}</th><td>${v?esc(v):'<span style="color:var(--mut)">Not given</span>'}</td></tr>`;
+return`<h2>Check and submit.</h2><p class="sub">You can edit your profile any time after registering.</p>
+<table class="rev">${row('Company',S.co.name)}${row('Location',[S.co.city,S.co.country].filter(Boolean).join(', '))}${row('Website',S.co.web)}${row('Phone',S.co.phone)}${row('Company email',S.email)}${row('Type',S.type)}${row('Categories',S.cats.join(', '))}${row('Core products / services',p.join('; '))}${row('Special service capability',S.special.join(', '))}${row('Brands',S.brands)}${row('Catalogue',S.cat.join(', '))}${row('Regions',S.regions.join(', '))}${row('Cities covered',S.cities.join(', '))}${row('Approvals (declared)',S.appr.join(', '))}${row('Certificates',S.certs.join(', '))}</table>
+<label class="agree"><input type="checkbox" id="agree" ${S.agree?'checked':''}><span>I confirm these details are accurate and that I represent this company. Profiles are reviewed before going live.</span></label>
+<div class="err" id="agreeErr" style="display:none">Please confirm to continue</div>`}
+];
+
+function prodHTML(p,i){const sub=Object.keys(CATS[p.cat]||{}),svc=isSvc(p.cat);if(svc)p.ptype=p.cat;const at=((CATS[p.cat]||{})[p.ptype]||[]).filter(a=>!/^Cities covered$/i.test(a));p.a=p.a||{};
+return`<div class="prod" data-i="${i}"><h3>${svc?'Service':'Product'} ${i+1}</h3><button type="button" class="rm" data-rm="${i}" aria-label="Remove item ${i+1}">×</button>
+<div class="two"><div class="f"><label>Category</label><select data-p="cat">${S.cats.map(c=>`<option ${p.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+${svc?`<div class="f"><label>Service type</label><input type="text" value="${esc(p.cat)}" disabled></div>`:`<div class="f"><label>Product type</label><select data-p="ptype"><option value="">Select</option>${sub.map(t=>`<option ${p.ptype===t?'selected':''}>${esc(t)}</option>`).join('')}</select></div>`}</div>
+${at.length?`<div class="two">${at.map(a=>`<div class="f"><label>${esc(a.replace(/\s*\(.*\)$/,''))} <em>optional</em></label><input type="text" data-an="${esc(a)}" value="${esc(p.a[a])}" placeholder="${esc((a.match(/\((.*)\)/)||[])[1]||'')}"></div>`).join('')}</div>`:p.ptype?'':`<p class="count">Choose a product type to see its details.</p>`}</div>`}
+
+function render(){
+  panel.innerHTML=R[S.step]();
+  $('stepName').textContent=STEPS[S.step];$('stepNum').textContent=`Step ${S.step+1} of ${STEPS.length}`;
+  $('rail').innerHTML=STEPS.map((_,i)=>`<span class="${i<=S.step?'on':''}"></span>`).join('');
+  $('back').style.visibility=S.step?'visible':'hidden';
+  $('next').textContent=S.step===STEPS.length-1?'Submit':'Continue';
+  if(S.step===1)checkEmail(false);
+  save();
+}
+
+function checkEmail(strict){
+  const v=(S.email||'').trim().toLowerCase(),f=$('f-email'),h=$('emailHint');if(!f)return true;
+  const d=v.split('@')[1]||'',web=dom(S.co.web);let msg='',ok=true,cls='err';
+  if(!v){ok=false;msg='Enter your company email'}
+  else if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){ok=false;msg='Enter a valid email address'}
+  else if(FREE.includes(d)){ok=false;msg='Free email isn\'t accepted for suppliers. Use your company email.'}
+  f.classList.toggle('bad',!ok&&(strict||!!v));f.querySelector('.err').textContent=msg;
+  h.innerHTML=ok&&v?(web&&!(d===web||d.endsWith('.'+web)||web.endsWith('.'+d))?`<div class="warn">This email domain (${esc(d)}) doesn't match your website (${esc(web)}). That's fine, but we may ask for proof.</div>`:`<div class="ok">Looks good. We'll send a confirmation link after you submit.</div>`):'';
+  return ok;
+}
+
+function validate(){
+  let ok=true;const req=(id,cond)=>{const f=$('f-'+id);const bad=!cond;f&&f.classList.toggle('bad',bad);if(bad)ok=false};
+  if(S.step===0){req('name',S.co.name?.trim());req('country',S.co.country);req('city',S.co.city?.trim());req('web',dom(S.co.web).includes('.'));req('phone',(S.co.phone||'').replace(/\D/g,'').length>=7)}
+  if(S.step===1)ok=checkEmail(true);
+  if(S.step===2){const t=!!S.type,c=S.cats.length>0;$('typeErr').style.display=t?'none':'block';if(!c){$('catCount').textContent='Choose at least 1 category';$('catCount').style.color='var(--red)'}ok=t&&c}
+  if(S.step===3){ok=S.prods.some(p=>p.ptype);$('prodErr').style.display=ok?'none':'block'}
+  if(S.step===4){const m=S.cats.some(c=>!isSvc(c)),s=S.cats.some(isSvc);const r=!m||S.regions.length>0,c=!s||S.cities.length>0;if(m)$('regErr').style.display=r?'none':'block';if(s)$('cityErr').style.display=c?'none':'block';ok=r&&c}
+  if(S.step===6){ok=S.agree;$('agreeErr').style.display=ok?'none':'block'}
+  if(!ok){const b=panel.querySelector('.bad input,.bad select');b&&b.focus()}
+  return ok;
+}
+
+$('form').addEventListener('submit',e=>{e.preventDefault();if(!validate())return;
+  if(S.step===2){S.prods=S.prods.filter(p=>S.cats.includes(p.cat));if(!S.prods.length)S.prods=[{cat:S.cats[0]}]}
+  if(S.step<STEPS.length-1){S.step++;render();window.scrollTo({top:$('top').offsetHeight,behavior:'smooth'})}else openPlans()});
+$('back').addEventListener('click',()=>{if(S.step){S.step--;render()}});
+
+panel.addEventListener('input',e=>{const t=e.target;
+  if(S.step===0&&t.id){S.co[t.id]=t.value;$('f-'+t.id)?.classList.remove('bad')}
+  if(t.id==='email'){S.email=t.value;checkEmail(false)}
+  if(t.id==='brands')S.brands=t.value;
+  if(t.dataset.an){const i=+t.closest('.prod').dataset.i;(S.prods[i].a=S.prods[i].a||{})[t.dataset.an]=t.value}
+  if(t.dataset.p&&t.tagName!=='SELECT'){const i=+t.closest('.prod').dataset.i;S.prods[i][t.dataset.p]=t.value}
+  save()});
+panel.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='country'){S.co.country=t.value;$('f-country').classList.remove('bad')}
+  if(t.id==='agree'){S.agree=t.checked;$('agreeErr').style.display='none'}
+  if(t.id==='catfile'){S.cat=[...t.files].map(f=>f.name);$('catList').textContent=S.cat.join(', ')}
+  if(t.id==='docs'){S.files=[...t.files].map(f=>f.name);$('fileList').textContent=S.files.join(', ')}
+  if(t.dataset.p){const i=+t.closest('.prod').dataset.i;S.prods[i][t.dataset.p]=t.value;if(t.dataset.p==='cat')S.prods[i].ptype='';S.prods[i].a={};$('prods').innerHTML=S.prods.map(prodHTML).join('')}
+  save()});
+panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.type){S.type=b.dataset.type;render();return}
+  if(b.dataset.chip){const k=b.dataset.chip,v=b.dataset.v,a=S[k];if(k==='cats'&&!a.includes(v)&&a.length>=3)return;const i=a.indexOf(v);i<0?a.push(v):a.splice(i,1);render();return}
+  if(b.id==='addProd'){S.prods.push({cat:S.cats[0]});$('prods').innerHTML=S.prods.map(prodHTML).join('');$('prodErr').style.display='none';save();return}
+  if(b.dataset.rm){S.prods.splice(+b.dataset.rm,1);$('prods').innerHTML=S.prods.map(prodHTML).join('');save()}});
+
+const veil=$('veil'),sheet=$('sheet');let plan='Free';
+function openPlans(){
+  const P=[['Free','',`Listed after review · up to 3 categories · appears in matching results`],['Gold','g',`Verified badge after document checks · unlimited categories · buyers' first trust signal`],['Sponsored','s',`Top 5 placement in relevant buyer searches · monthly visibility report`]];
+  sheet.innerHTML=`<h2 id="sheetTitle">Choose your listing.</h2><p class="sub">You can upgrade any time.</p>
+  <div class="opts">${P.map(([n,c,d])=>`<button type="button" class="opt plan ${plan===n?'on':''}" data-plan="${n}" aria-pressed="${plan===n}"><span class="dot"></span><span><b>${n}${c?`<span class="tag ${c}">${c==='g'?'Verified':'Ad'}</span>`:''}</b><small>${d}</small></span></button>`).join('')}</div>
+  <div class="nav"><button type="button" class="btn ghost" id="closeS">Back</button><button type="button" class="btn" id="confirmS">Continue with ${plan}</button></div>`;
+  veil.classList.add('show');$('confirmS').focus();
+}
+sheet.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.plan){plan=b.dataset.plan;openPlans()}
+  if(b.id==='closeS')veil.classList.remove('show');
+  if(b.id==='confirmS'){sendLink(b)}
+  if(b.id==='upDocs'){uploadDocs(b)}
+  if(b.id==='again'){try{localStorage.removeItem(PEND)}catch(e){}S={step:0,co:{},email:'',type:'',cats:[],prods:[],regions:[],cities:[],special:[],appr:[],certs:[],files:[],cat:[],agree:false};plan='Free';veil.classList.remove('show');render();window.scrollTo({top:0})}});
+veil.addEventListener('click',e=>{if(e.target===veil)veil.classList.remove('show')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')veil.classList.remove('show')});
+
+
+const SB=(window.supabase&&window.supabase.createClient)?window.supabase.createClient('https://nsknbqvkfeetiiiforqw.supabase.co','sb_publishable_Wy1eosnJpVzCI91ptpu0fA_CoRsYoWC'):null;
+const PEND='supnet-reg-pending';
+const msg=(t,sub,extra='')=>{sheet.innerHTML=`<div class="done">${t}${sub}${extra}</div>`;veil.classList.add('show')};
+const fail=e=>msg(`<h2 id="sheetTitle">Something went wrong.</h2>`,`<p class="sub">${esc(e&&e.message||e)}</p>`,`<button type="button" class="btn" id="closeS">Close</button>`);
+async function sendLink(b){
+  if(!SB)return fail('Could not reach the server. Check your connection and try again.');
+  b.disabled=true;b.textContent='Sending…';
+  try{localStorage.setItem(PEND,JSON.stringify({S:{...S,files:[],cat:[]},plan,at:Date.now()}))}catch(e){}
+  const {error}=await SB.auth.signInWithOtp({email:S.email.trim().toLowerCase(),options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}});
+  if(error){b.disabled=false;b.textContent='Try again';return fail(error)}
+  msg(`<div class="tick">✉</div><h2 id="sheetTitle">Check your email.</h2>`,`<p class="sub">We sent a confirmation link to <b>${esc(S.email)}</b>. Open it <b>on this same device and browser</b> to finish your registration.</p>`);
+}
+async function finish(session){
+  let p;try{p=JSON.parse(localStorage.getItem(PEND))}catch(e){}
+  const uid=session.user.id,email=(session.user.email||'').toLowerCase();
+  const {data:existing}=await SB.from('suppliers').select('id,name,status').limit(1);
+  if(existing&&existing.length){try{localStorage.removeItem(PEND)}catch(e){}
+    return msg(`<div class="tick">✓</div><h2 id="sheetTitle">You're registered.</h2>`,`<p class="sub"><b>${esc(existing[0].name)}</b> is saved and ${existing[0].status==='live'?'live':'waiting for review'}.</p>`,docsBox())}
+  if(!p||!p.S)return msg(`<h2 id="sheetTitle">Email confirmed.</h2>`,`<p class="sub">We couldn't find your form on this device. Please fill it in again on this device, then confirm.</p>`,`<button type="button" class="btn" id="closeS">Start</button>`);
+  const s=p.S;
+  if((s.email||'').trim().toLowerCase()!==email)return fail('The confirmed email does not match the email in your form.');
+  msg(`<h2 id="sheetTitle">Saving your registration…</h2>`,'');
+  try{
+    const {data:sup,error:e1}=await SB.from('suppliers').insert({name:s.co.name,country:s.co.country,city:s.co.city,website:s.co.web,phone:s.co.phone,year_founded:+s.co.year||null,supplier_type:s.type,brands:s.brands||null,special_capabilities:s.special||[],requested_plan:p.plan||'Free'}).select('id').single();
+    if(e1)throw e1;const sid=sup.id;
+    const {error:e2}=await SB.from('supplier_contacts').insert({supplier_id:sid,email,phone:s.co.phone,is_main:true});if(e2)throw e2;
+    const {data:cats,error:e3}=await SB.from('categories').select('id,category,subcategory');if(e3)throw e3;
+    const caps=(s.prods||[]).filter(x=>x.ptype).map(x=>{const c=cats.find(c=>c.category===x.cat&&c.subcategory===x.ptype);return c&&{supplier_id:sid,category_id:c.id,attribute_values:x.a||{},came_from:'typed'}}).filter(Boolean);
+    if(caps.length){const {error}=await SB.from('supplier_capabilities').insert(caps);if(error)throw error}
+    const cov=[...(s.regions||[]).map(r=>({supplier_id:sid,kind:'region',place:r})),...(s.cities||[]).map(r=>({supplier_id:sid,kind:'city',place:r}))];
+    if(cov.length){const {error}=await SB.from('supplier_coverage').insert(cov);if(error)throw error}
+    const ap=[...(s.appr||[]).map(n=>({supplier_id:sid,kind:'approval',name:n})),...(s.certs||[]).map(n=>({supplier_id:sid,kind:'certificate',name:n}))];
+    if(ap.length){const {error}=await SB.from('supplier_approvals').insert(ap);if(error)throw error}
+    try{localStorage.removeItem(PEND);localStorage.removeItem(KEY)}catch(e){}
+    msg(`<div class="tick">✓</div><h2 id="sheetTitle">You're registered.</h2>`,`<p class="sub"><b>${esc(s.co.name)}</b> is saved. Your profile goes live after review.${p.plan&&p.plan!=='Free'?` We'll contact you about your <b>${esc(p.plan)}</b> upgrade.`:''}</p>`,docsBox());
+  }catch(e){fail(e)}
+}
+const docsBox=()=>`<div class="f" style="text-align:left;margin-top:18px"><label for="upFiles">Upload documents now <em>optional · catalogue, CR, VAT, certificates (PDF or image)</em></label><input id="upFiles" type="file" multiple accept=".pdf,image/*" class="file"><select id="upType" style="margin-top:10px"><option>Catalogue</option><option>CR</option><option>VAT</option><option>Certificate</option><option>Authorization letter</option><option>Company profile</option><option>Other</option></select></div><button type="button" class="btn" id="upDocs" style="margin-top:12px">Upload</button><p class="count" id="upMsg"></p>`;
+async function uploadDocs(b){
+  const fs=[...($('upFiles')?.files||[])],t=$('upType').value,m=$('upMsg');if(!fs.length){m.textContent='Choose a file first.';return}
+  b.disabled=true;m.textContent='Uploading…';
+  const {data:{session}}=await SB.auth.getSession();if(!session){m.textContent='Please confirm your email again.';b.disabled=false;return}
+  const {data:sup}=await SB.from('suppliers').select('id').limit(1).single();
+  let ok=0;for(const f of fs){
+    if(f.size>20*1024*1024){m.textContent=`${f.name} is over 20 MB.`;continue}
+    const path=`${session.user.id}/${Date.now()}-${f.name.replace(/[^\w.\-]+/g,'_')}`;
+    const {error}=await SB.storage.from('supplier-docs').upload(path,f);
+    if(!error){const {error:e2}=await SB.from('supplier_documents').insert({supplier_id:sup.id,doc_type:t,file_path:path});if(!e2)ok++}
+  }
+  m.textContent=`${ok} of ${fs.length} uploaded.`;b.disabled=false;
+}
+let started=false;
+if(SB){SB.auth.getSession().then(({data:{session}})=>{if(/access_token|code=|error_description/.test(location.href)){const err=new URLSearchParams(location.hash.slice(1)||location.search).get('error_description');history.replaceState(null,'',location.pathname);if(err&&!session)return fail(err)}
+  if(session&&!started){started=true;finish(session)}});}
+
+render();
+}
+</script>
+</body>
+</html>
