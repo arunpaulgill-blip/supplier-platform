@@ -330,9 +330,9 @@ async function uploadDocs(b){
   const {data:sup}=await SB.from('suppliers').select('id').limit(1).single();
   let ok=0;for(const f of fs){
     if(f.size>20*1024*1024){m.textContent=`${f.name} is over 20 MB.`;continue}
-    const path=`${session.user.id}/${Date.now()}-${f.name.replace(/[^\w.\-]+/g,'_')}`;
+    const ext=(f.name.match(/\.[A-Za-z0-9]{1,6}$/)||[''])[0].toLowerCase();const path=`${session.user.id}/${Date.now()}-${Math.random().toString(36).slice(2,8)}${ext}`;
     const {error}=await SB.storage.from('supplier-docs').upload(path,f);
-    if(!error){const {error:e2}=await SB.from('supplier_documents').insert({supplier_id:sup.id,doc_type:t,file_path:path});if(!e2)ok++}
+    if(!error){const {error:e2}=await SB.from('supplier_documents').insert({supplier_id:sup.id,doc_type:t,file_path:path,original_name:f.name});if(!e2)ok++}
   }
   m.textContent=`${ok} of ${fs.length} uploaded.`;b.disabled=false;
 }
