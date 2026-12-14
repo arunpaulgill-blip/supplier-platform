@@ -3,7 +3,7 @@
 //  - pre-fill core products and attributes against the taxonomy
 //  - list declared items not found in their sources
 //  - raise red flags from the agreed-plan rules
-// Results are suggestions only: the supplier confirms them in step 2.6, Arun reviews flags in 2.7.
+// Results are suggestions only: the supplier confirms them in the registration page, Arun reviews flags in 2.7.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -247,7 +247,7 @@ Deno.serve(async (req) => {
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const since = new Date(Date.now() - 86400000).toISOString();
   const { count } = await admin.from("supplier_ai_checks").select("id", { count: "exact", head: true }).eq("supplier_id", own.id).gte("created_at", since);
-  if ((count || 0) >= MAX_CHECKS_PER_DAY) return json({ error: "Check limit reached for today" }, 429, origin);
+  if ((count || 0) >= MAX_CHECKS_PER_DAY) return json({ error: "You've reached today's limit of 3 scans. Try again tomorrow, or skip and choose your products yourself." }, 429, origin);
 
   const { data: chk, error } = await admin.from("supplier_ai_checks").insert({ supplier_id: own.id, trigger }).select("id").single();
   if (error) return json({ error: error.message }, 500, origin);
