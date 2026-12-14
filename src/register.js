@@ -12,7 +12,7 @@ const SPECIAL=['Cryogenic','Sour service (NACE)','High temperature','Fire-safe (
 const REGIONS=['Saudi Arabia','UAE','Kuwait','Qatar','Bahrain','Oman','Iraq','Egypt','India','China','Europe','Americas','Worldwide'];
 const APPROVALS=['SABIC','Saudi Aramco','SATORP','YASREF','Sadara','Ma\'aden','ADNOC','KNPC','QatarEnergy','PDO'];
 const CERTS=['ISO 9001','ISO 14001','ISO 45001','API 6D','API 600','API 6A','API Q1','CE / PED','ATEX','EN 10204 3.1'];
-const STEPS=['Company','What you do','Company email','Your catalogue','Confirm products','Where you work','Approvals','Review'];
+const STEPS=['Company','What you do','Company email','Quick scan','Confirm products','Where you work','Approvals','Review'];
 const FREE_CATS=3;
 const blank=()=>({step:0,co:{},email:'',type:'',items:[],summary:'',scanned:false,regions:[],cities:[],special:[],appr:[],certs:[],brands:'',plan:'Free',agree:false});
 let S=blank();
@@ -29,9 +29,13 @@ const kept=()=>S.items.filter(x=>x.keep);
 const keptCats=()=>[...new Set(kept().map(x=>x.cat))];
 const verified=()=>!!session&&(session.user.email||'').toLowerCase()===S.email.trim().toLowerCase();
 const paid=()=>S.plan!=='Free';
-const planNote=()=>{const n=keptCats().length;
-  return `<div class="note" id="planNote"><b>Why up to ${FREE_CATS} categories?</b> The free listing covers up to ${FREE_CATS} product or service categories. Paid plans list unlimited categories. <button type="button" class="link" id="seePlans">See plans</button>
-  ${paid()?`<div class="ok" style="margin-top:6px">${esc(S.plan)} plan selected: unlimited categories. We'll contact you about payment.</div>`:n>FREE_CATS?`<div class="err" style="display:block;margin-top:6px">You have ${n} categories. Untick some to keep ${FREE_CATS}, or choose a paid plan.</div>`:`<div class="count" style="margin-top:6px">${n} of ${FREE_CATS} categories used.</div>`}</div>`};
+const planNote=(warn)=>{const n=keptCats().length;
+  return `<div class="note" id="planNote"><b>Free listing: up to ${FREE_CATS} categories.</b> Buyers find you in the categories you keep here. Want to be found in more? Paid plans list unlimited categories. <button type="button" class="link" id="seePlans">See plans</button>
+  <div class="count" style="margin-top:6px">${n} of ${FREE_CATS} categories used.</div>
+  ${warn?`<div class="err" style="display:block;margin-top:6px">${warn}</div>`:''}
+  ${paid()?`<div class="count" style="margin-top:6px">You chose ${esc(S.plan)}. Paid plans open soon and we'll contact you. Until then your listing shows your top ${FREE_CATS} categories.</div>`:''}</div>`};
+let limitMsg='';
+const LIMIT=`You've used all ${FREE_CATS} free categories. Untick a category first, or see plans for more.`;
 
 const R=[
 ()=>`<h2>Tell us about your company.</h2><p class="sub">Use your registered company details.</p>
@@ -56,17 +60,14 @@ ${field('email','Company email','email',S.email,{ph:d?'name@'+d:'name@yourcompan
 ${S.codeSent?`<div class="f" id="f-code" style="margin-top:18px"><label for="code">Code from the email</label><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"><div class="err">That code didn't work. Check it, or send a new one.</div></div><button type="button" class="btn" id="verifyCode">Verify</button>`:''}
 <p class="count" id="codeMsg">${S.codeSent?`Code sent to ${esc(S.email)}. Check your inbox and spam folder. It works for 1 hour.`:''}</p>`},
 
-()=>`<h2>Upload your catalogue.</h2><p class="sub">Our AI reads your catalogue or company profile and your website, then lists your products for you to confirm. No long forms.</p>
-<div class="f"><label for="catfile">Catalogue or company profile <em>PDF, up to 5 MB</em></label><input id="catfile" type="file" accept=".pdf,application/pdf" class="file"></div>
-<div class="f"><label for="catType">This file is a</label><select id="catType"><option>Catalogue</option><option>Company profile</option></select></div>
-<button type="button" class="btn" id="scanBtn">Upload and scan</button>
-<p style="margin-top:16px"><button type="button" class="link" id="scanWeb">No catalogue? Scan my website only</button></p>
-<div id="scanMsg" class="count" aria-live="polite">${S.scanned?`Scan done. ${S.items.length} items found. Continue to confirm them, or scan again.`:''}</div>`,
+()=>`<h2>Quick scan of your website.</h2><p class="sub">Our AI reads ${esc(dom(S.co.web)||'your website')} and suggests your categories and products. You confirm everything on the next step. No long forms.</p>
+<button type="button" class="btn" id="scanWeb">${S.scanned?'Scan again':'Scan my website'}</button>
+<div id="scanMsg" class="count" aria-live="polite" style="margin-top:14px">${S.scanned?`Scan done. ${S.items.length} items found. Continue to confirm them.`:'Takes about 30 seconds. You can upload a catalogue after registering.'}</div>`,
 
 ()=>{const groups={};S.items.forEach((x,i)=>{(groups[x.cat]=groups[x.cat]||[]).push([x,i])});
 return`<h2>Confirm your products.</h2><p class="sub">${S.items.length?'Untick anything you don\'t supply. Add anything we missed.':'Add the products or services you supply.'}</p>
 ${S.summary?`<div class="note">${esc(S.summary)}</div>`:''}
-${planNote()}
+${planNote(limitMsg)}
 <div id="items">${Object.entries(groups).map(([c,rows])=>`<div class="grp"><div class="lbl">${esc(c)} <em>${rows.filter(([x])=>x.keep).length} of ${rows.length}</em></div>${rows.map(([x,i])=>`<label class="item ${x.keep?'':'off'}"><input type="checkbox" data-keep="${i}" ${x.keep?'checked':''}><span><b>${esc(x.sub)}</b>${Object.entries(x.a||{}).filter(([,v])=>v).length?`<small>${Object.entries(x.a).filter(([,v])=>v).map(([k,v])=>`${esc(k.replace(/\s*\(.*\)$/,''))}: ${esc(v)}`).join(' · ')}</small>`:''}<small class="src">${x.src==='typed'?'Added by you':'Found in your '+esc(x.src)}</small></span></label>`).join('')}</div>`).join('')}</div>
 <div class="addrow"><div class="lbl" style="margin-top:20px">Add a product or service</div>
 <div class="two"><div class="f"><select id="addCat"><option value="">Category</option><optgroup label="Products">${Object.keys(TAX.mat).map(c=>`<option>${esc(c)}</option>`).join('')}</optgroup><optgroup label="Services">${Object.keys(TAX.svc).map(c=>`<option>${esc(c)}</option>`).join('')}</optgroup></select></div>
@@ -121,7 +122,7 @@ function validate(){
   if(S.step===0){req('name',S.co.name?.trim());req('country',S.co.country);req('city',S.co.city?.trim());req('web',dom(S.co.web).includes('.'));req('phone',(S.co.phone||'').replace(/\D/g,'').length>=7)}
   if(S.step===1){ok=!!S.type;$('typeErr').style.display=ok?'none':'block'}
   if(S.step===2)ok=verified();
-  if(S.step===4){const k=kept().length>0;$('itemErr').style.display=k?'none':'block';const lim=paid()||keptCats().length<=FREE_CATS;if(!lim)$('planNote').scrollIntoView({behavior:'smooth',block:'center'});ok=k&&lim}
+  if(S.step===4){const k=kept().length>0;$('itemErr').style.display=k?'none':'block';const lim=keptCats().length<=FREE_CATS;if(!lim)$('planNote').scrollIntoView({behavior:'smooth',block:'center'});ok=k&&lim}
   if(S.step===5){const c=keptCats(),m=c.some(x=>!isSvc(x)),s=c.some(isSvc);const r=!m||S.regions.length>0,ci=!s||S.cities.length>0;if(m)$('regErr').style.display=r?'none':'block';if(s)$('cityErr').style.display=ci?'none':'block';ok=r&&ci}
   if(S.step===7){ok=S.agree;$('agreeErr').style.display=ok?'none':'block'}
   if(!ok){const b=panel.querySelector('.bad input,.bad select');b&&b.focus()}
@@ -144,7 +145,9 @@ panel.addEventListener('input',e=>{const t=e.target;
 panel.addEventListener('change',e=>{const t=e.target;
   if(t.id==='country'){S.co.country=t.value;$('f-country').classList.remove('bad')}
   if(t.id==='agree'){S.agree=t.checked;$('agreeErr').style.display='none'}
-  if(t.dataset.keep!==undefined){S.items[+t.dataset.keep].keep=t.checked;render();return}
+  if(t.dataset.keep!==undefined){const x=S.items[+t.dataset.keep];limitMsg='';
+    if(t.checked&&!keptCats().includes(x.cat)&&keptCats().length>=FREE_CATS){t.checked=false;limitMsg=LIMIT;render();$('planNote').scrollIntoView({behavior:'smooth',block:'center'});return}
+    x.keep=t.checked;render();return}
   if(t.id==='addCat'){const s=$('addSub'),c=t.value,subs=Object.keys(CATS[c]||{});s.innerHTML=`<option value="">Type</option>${subs.map(x=>`<option>${esc(x)}</option>`).join('')}`;s.disabled=!c;if(isSvc(c))s.value=c}
   save()});
 panel.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
@@ -153,10 +156,10 @@ panel.addEventListener('click',async e=>{const b=e.target.closest('button');if(!
   if(b.id==='sendCode')return sendCode(b);
   if(b.id==='verifyCode')return verifyCode(b);
   if(b.id==='changeEmail'){await SB.auth.signOut();session=null;supId=null;S.codeSent=false;render();return}
-  if(b.id==='scanBtn')return scan(b,true);
-  if(b.id==='scanWeb')return scan(b,false);
+  if(b.id==='scanWeb')return scan(b);
   if(b.id==='seePlans')return openPlans(false);
-  if(b.id==='addItem'){const c=$('addCat').value,s=$('addSub').value;if(!c||!s)return;if(!S.items.some(x=>x.cat===c&&x.sub===s))S.items.push({cat:c,sub:s,a:{},src:'typed',keep:true});else S.items.find(x=>x.cat===c&&x.sub===s).keep=true;render();return}
+  if(b.id==='addItem'){const c=$('addCat').value,s=$('addSub').value;if(!c||!s)return;limitMsg='';
+    if(!keptCats().includes(c)&&keptCats().length>=FREE_CATS){limitMsg=LIMIT;render();$('planNote').scrollIntoView({behavior:'smooth',block:'center'});return}if(!S.items.some(x=>x.cat===c&&x.sub===s))S.items.push({cat:c,sub:s,a:{},src:'typed',keep:true});else S.items.find(x=>x.cat===c&&x.sub===s).keep=true;render();return}
 });
 
 const veil=$('veil'),sheet=$('sheet');
@@ -165,16 +168,15 @@ const fail=e=>msg(`<h2 id="sheetTitle">Something went wrong.</h2>`,`<p class="su
 let finalPick=false;
 function openPlans(final){finalPick=final;
   const P=[['Free','',`Listed after review · up to ${FREE_CATS} categories · appears in matching results`],['Gold','g',`Verified badge after document checks · unlimited categories · buyers' first trust signal`],['Sponsored','s',`Top 5 placement in relevant buyer searches · unlimited categories · monthly visibility report`]];
-  sheet.innerHTML=`<h2 id="sheetTitle">Choose your listing.</h2><p class="sub">You can upgrade any time. Prices are shared before you pay anything.</p>
+  sheet.innerHTML=`<h2 id="sheetTitle">Choose your listing.</h2><p class="sub">Paid plans open soon. Choose one and we'll contact you with prices before you pay anything. Until then, every listing shows up to ${FREE_CATS} categories.</p>
   <div class="opts">${P.map(([n,c,d])=>`<button type="button" class="opt plan ${S.plan===n?'on':''}" data-plan="${n}" aria-pressed="${S.plan===n}"><span class="dot"></span><span><b>${n}${c?`<span class="tag ${c}">${c==='g'?'Verified':'Ad'}</span>`:''}</b><small>${d}</small></span></button>`).join('')}</div>
-  ${final&&S.plan==='Free'&&keptCats().length>FREE_CATS?`<p class="err" style="display:block">Free covers ${FREE_CATS} categories. Choose a paid plan or go back and untick some.</p>`:''}
   <div class="nav"><button type="button" class="btn ghost" id="closeS">Back</button><button type="button" class="btn" id="confirmS">${final?`Submit with ${S.plan}`:`Use ${S.plan}`}</button></div>`;
   veil.classList.add('show');$('confirmS').focus();
 }
 sheet.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.plan){S.plan=b.dataset.plan;save();openPlans(finalPick)}
   if(b.id==='closeS'){veil.classList.remove('show');render()}
-  if(b.id==='confirmS'){if(!finalPick){veil.classList.remove('show');render();return}if(S.plan==='Free'&&keptCats().length>FREE_CATS)return;submit(b)}
+  if(b.id==='confirmS'){if(!finalPick){veil.classList.remove('show');render();return}submit(b)}
   if(b.id==='upDocs')uploadDocs(b);
   if(b.id==='again'){try{localStorage.removeItem(KEY)}catch(e){}S=blank();veil.classList.remove('show');render();window.scrollTo({top:0})}});
 veil.addEventListener('click',e=>{if(e.target===veil){veil.classList.remove('show');render()}});
@@ -213,20 +215,20 @@ async function uploadFile(f,type){
   const {error}=await SB.storage.from('supplier-docs').upload(path,f);if(error)throw error;
   const {error:e2}=await SB.from('supplier_documents').insert({supplier_id:supId,doc_type:type,file_path:path,original_name:f.name});if(e2)throw e2;
 }
-async function scan(b,withFile){
+async function scan(b){
   const m=$('scanMsg');if(busy)return;
   if(!session||!supId){m.textContent='Please verify your email first.';return}
-  const f=$('catfile').files[0];
-  if(withFile){if(!f){m.textContent='Choose a PDF first.';return}if(f.size>5*1024*1024){m.textContent='This file is over 5 MB. Upload a smaller PDF, or scan your website only.';return}}
   busy=true;b.disabled=true;
   try{
-    if(withFile){m.textContent='Uploading…';await uploadFile(f,$('catType').value)}
-    m.textContent='Reading your website'+(withFile?' and catalogue':'')+'… this takes about 30 seconds.';
-    const {data,error}=await SB.functions.invoke('supplier-check',{body:{supplier_id:supId,trigger:withFile?'document upload':'registration'}});
+    m.textContent='Reading your website… this takes about 30 seconds.';
+    const {data,error}=await SB.functions.invoke('supplier-check',{body:{supplier_id:supId,trigger:'registration',use_catalogue:false}});
     if(error){let t='';try{t=(await error.context.json()).error}catch(_){}throw new Error(t||error.message)}
     const res=await waitFor(data.check_id,m);
     const prev=S.items.filter(x=>x.src==='typed');
     S.items=[...(res.core_products||[]).map(p=>({cat:p.category,sub:p.subcategory,a:p.attribute_values||{},src:p.source||'website',keep:true})),...prev.filter(x=>!(res.core_products||[]).some(p=>p.category===x.cat&&p.subcategory===x.sub))];
+    const cnt={};S.items.forEach(x=>cnt[x.cat]=(cnt[x.cat]||0)+1);
+    const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,FREE_CATS);
+    S.items.forEach(x=>x.keep=top.includes(x.cat));limitMsg='';
     S.summary=res.summary||'';S.scanned=true;
     const br=[...new Set((res.core_products||[]).flatMap(p=>p.brands||[]))];if(br.length&&!S.brands)S.brands=br.slice(0,12).join(', ');
     busy=false;go(4);
