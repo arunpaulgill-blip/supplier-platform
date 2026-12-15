@@ -200,13 +200,13 @@ async function verifyCode(b){
   b.disabled=false;b.textContent='Verify';
   if(error||!data.session){$('f-code').classList.add('bad');return}
   session=data.session;S.codeSent=false;
-  try{await saveDraft()}catch(e){return fail(e)}
+  try{if(await saveDraft()==='registered')return}catch(e){return fail(e)}
   go(3);
 }
 async function saveDraft(){
   const row={name:S.co.name,country:S.co.country,city:S.co.city,website:S.co.web,phone:S.co.phone,year_founded:+S.co.year||null,supplier_type:S.type};
-  const {data:ex}=await SB.from('suppliers').select('id,status').limit(1);
-  if(ex&&ex.length){supId=ex[0].id;if(ex[0].status!=='draft')return showRegistered(ex[0]);const {error}=await SB.from('suppliers').update(row).eq('id',supId);if(error)throw error}
+  supId=null;const {data:ex,error:e9}=await SB.from('suppliers').select('id,status').limit(1);if(e9)throw e9;
+  if(ex&&ex.length){supId=ex[0].id;if(ex[0].status!=='draft'){showRegistered(ex[0]);return 'registered'}const {error}=await SB.from('suppliers').update(row).eq('id',supId);if(error)throw error}
   else{const {data,error}=await SB.from('suppliers').insert(row).select('id').single();if(error)throw error;supId=data.id;
     const {error:e2}=await SB.from('supplier_contacts').insert({supplier_id:supId,email:session.user.email.toLowerCase(),phone:S.co.phone,is_main:true});if(e2)throw e2}
 }
@@ -220,7 +220,7 @@ async function uploadFile(f,type){
 async function scan(b){
   const m=$('scanMsg');if(busy)return;
   if(!verified()){m.textContent='Please verify your company email first (step 3).';return}
-  if(!supId){try{await saveDraft()}catch(e){m.textContent=e.message||String(e);return}if(!supId)return}
+  try{if(await saveDraft()==='registered')return}catch(e){m.textContent=e.message||String(e);return}if(!supId)return;
   busy=true;b.disabled=true;
   try{
     m.textContent='Reading your website… this takes about 30 seconds.';
@@ -253,7 +253,7 @@ async function waitFor(id,m){
 async function submit(b){
   b.disabled=true;b.textContent='Saving…';
   try{
-    if(!supId)await saveDraft();
+    if(await saveDraft()==='registered')return;
     const {data:cats,error:e0}=await SB.from('categories').select('id,category,subcategory');if(e0)throw e0;
     for(const t of ['supplier_capabilities','supplier_coverage','supplier_approvals']){const {error}=await SB.from(t).delete().eq('supplier_id',supId);if(error)throw error}
     const caps=kept().map(x=>{const c=x.cid?{id:x.cid}:cats.find(c=>c.category===x.cat&&c.subcategory===x.sub);return c&&{supplier_id:supId,category_id:c.id,attribute_values:x.a||{},came_from:x.src==='typed'?'typed':x.src}}).filter(Boolean);
