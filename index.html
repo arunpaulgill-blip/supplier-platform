@@ -191,12 +191,12 @@ ${field('year','Year founded','number',S.co.year,{optional:1,ph:'e.g. 2008'})}</
 
 ()=>{const d=dom(S.co.web);
 if(verified())return`<h2>Your company email.</h2><p class="sub">Verified.</p><div class="note"><span class="ok">✓ ${esc(S.email)} is verified.</span> <button type="button" class="link" id="changeEmail">Use a different email</button></div>`;
-return`<h2>Your company email.</h2><p class="sub">We send a 6-digit code here. It also receives buyer enquiries.</p>
+return`<h2>Your company email.</h2><p class="sub">We email a code here. It also receives buyer enquiries.</p>
 <div class="note">Company email only. Free email like Gmail, Yahoo or Hotmail can't be used to register as a supplier.</div>
 ${field('email','Company email','email',S.email,{ph:d?'name@'+d:'name@yourcompany.com',ac:'email',err:''})}
 <div id="emailHint"></div>
-<button type="button" class="btn" id="sendCode">${S.codeSent?'Send a new code':'Send code'}</button>
-${S.codeSent?`<div class="f" id="f-code" style="margin-top:18px"><label for="code">Code from the email</label><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"><div class="err">That code didn't work. Check it, or send a new one.</div></div><button type="button" class="btn" id="verifyCode">Verify</button>`:''}
+${S.codeSent?'':'<button type="button" class="btn" id="sendCode">Send code</button>'}
+${S.codeSent?`<div class="f" id="f-code" style="margin-top:18px"><label for="code">Code from the email</label><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Enter the code"><div class="err">That code didn't work. Check it, or send a new one.</div></div><div class="row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button type="button" class="btn" id="verifyCode">Verify</button><button type="button" class="btn ghost" id="sendCode">Send a new code</button></div>`:''}
 <p class="count" id="codeMsg">${S.codeSent?`Code sent to ${esc(S.email)}. Check your inbox and spam folder. It works for 1 hour.`:''}</p>`},
 
 ()=>`<h2>Quick scan of your website.</h2><p class="sub">Our AI reads ${esc(dom(S.co.web)||'your website')} and suggests your categories and products. You confirm everything on the next step. No long forms.</p>
@@ -425,7 +425,6 @@ if(SB){SB.from('platform_settings').select('value').eq('key','free_category_limi
     if(S.step<3&&verified())S.step=3}
   render()}))}else render();
 }
-
 </script>
 </body>
 </html>

@@ -15,12 +15,19 @@ const pillCls = s => s==='live'?'live':(s==='under review'||s==='registered')?'r
 function signin(){
   document.getElementById('who').textContent='';
   app.innerHTML = `<div class="card signin"><h1>Admin sign in</h1>
-    <p class="mut">We'll email a 6-digit code.</p>
+    <p class="mut">We'll email you a sign-in code.</p>
     <div style="margin:14px 0"><input id="em" type="email" placeholder="you@company.com" value="${esc(EMAIL)}" autocomplete="email"></div>
-    ${SENT?`<div style="margin:0 0 14px"><input id="code" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code"></div>`:''}
-    <button class="btn" id="go">${SENT?'Sign in':'Send code'}</button>
+    ${SENT?`<div style="margin:0 0 14px"><input id="code" inputmode="numeric" maxlength="10" placeholder="Code from the email" autocomplete="one-time-code"></div>`:''}
+    <div class="row"><button class="btn" id="go">${SENT?'Sign in':'Send code'}</button>${SENT?'<button class="btn ghost" id="resend">Send a new code</button>':''}</div>
     <p class="sm mut" id="err"></p></div>`;
   const go = document.getElementById('go');
+  const rs = document.getElementById('resend');
+  if (rs) rs.onclick = async () => {
+    rs.disabled = true;
+    const {error} = await SB.auth.signInWithOtp({email:EMAIL, options:{shouldCreateUser:true}});
+    rs.disabled = false;
+    toast(error ? 'Could not send a new code. Wait a minute and try again.' : 'New code sent. Use the latest email.');
+  };
   go.onclick = async () => {
     const err = document.getElementById('err'); err.textContent=''; go.disabled=true;
     EMAIL = document.getElementById('em').value.trim().toLowerCase();
@@ -30,7 +37,7 @@ function signin(){
       if (error) { err.textContent = 'Could not send a code to that address.'; return; }
       SENT = true; signin(); toast('Code sent. Check your email.');
     } else {
-      const code = document.getElementById('code').value.trim();
+      const code = document.getElementById('code').value.replace(/\D/g,'');
       const {error} = await SB.auth.verifyOtp({email:EMAIL, token:code, type:'email'});
       go.disabled=false;
       if (error) { err.textContent = 'That code did not work. Check it, or send a new one.'; return; }
