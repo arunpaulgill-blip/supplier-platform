@@ -15,7 +15,7 @@ const loadScript = src => loaded[src] || (loaded[src] = new Promise((ok, bad) =>
 }));
 const MAX_MB = 20, MAX_UPLOADS = 6;
 
-let SB, U, B, app, esc, toast, CATS = {}, files = [], current = null, lines = [], removed = [], pollTimer = null;
+let SB, U, B, app, esc, toast, CATS = {}, files = [], current = null, lines = [], removed = [], pollTimer = null, MATCH = {}, openAll = {};
 const $ = id => document.getElementById(id);
 const sizeMB = f => (f.size / 1048576).toFixed(1);
 const ext = n => (String(n).toLowerCase().match(/\.([a-z0-9]+)$/) || [,''])[1];
@@ -197,7 +197,11 @@ async function open(id, fresh){
     $('back').onclick = composer; return;
   }
   const {data: ls} = await SB.from('rfq_lines').select('*').eq('rfq_id', id).order('line_no');
-  lines = (ls || []).map(l => ({...l})); removed = []; page = 0;
+  lines = (ls || []).map(l => ({...l})); removed = []; page = 0; MATCH = {}; openAll = {};
+  if (r.status === 'confirmed') {
+    const {data: m, error: me} = await SB.rpc('match_rfq', {p_rfq: id});
+    if (!me && m) (m.lines || []).forEach(x => MATCH[x.line_id] = x); else MATCH._error = true;
+  }
   review(fresh);
 }
 
@@ -209,7 +213,7 @@ function review(fresh){
     <div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2>${esc(r.title || 'Your requirement')}</h2>
       <p class="sub" style="margin:4px 0 0">${lines.length} line${lines.length === 1 ? '' : 's'}${meta ? ' · ' + meta : ''}</p></div>
       <button class="btn ghost" id="back">← All requirements</button></div>
-    ${done ? `<div class="note" style="margin-top:14px">✓ Confirmed. Supplier matching opens in the next update.</div>${answersSummary(r.answers)}`
+    ${done ? `<div class="note" style="margin-top:14px">✓ Confirmed. Matching suppliers are shown under each line.${MATCH._error ? ' <span style="color:var(--red)">Could not load suppliers, please refresh.</span>' : ''}</div>${answersSummary(r.answers)}`
            : `<div class="note" style="margin-top:14px"><b>Step 1 of 2:</b> check each line. Fix anything we misread, remove lines you don't need, add any missing quantity.${notes ? ` <b>${notes} line${notes === 1 ? '' : 's'}</b> could use more detail for an exact match.` : ''}</div>`}
     ${res.total_lines > (res.max_lines || MAX_LINES) ? `<div class="note" style="margin-top:10px;border-color:var(--amber)">This RFQ has <b>${esc(res.total_lines)} lines</b>. We read the first ${esc(res.max_lines || MAX_LINES)}. Please send the rest as a new requirement, up to ${MAX_LINES} lines at a time.</div>` : ''}
     <div id="lines" style="margin-top:6px"></div>
@@ -241,6 +245,7 @@ function drawLines(done){
         ${facts ? `<div class="sm mut" style="margin-top:4px">${facts}</div>` : ''}
         ${l.missing?.length ? `<div class="sm" style="margin-top:6px;color:var(--amber)">Missing: ${l.missing.map(esc).join(', ')}</div>` : ''}
         ${l.checks?.length ? `<div class="sm mut" style="margin-top:4px">Technical check, please verify: ${l.checks.map(esc).join(' · ')}</div>` : ''}
+        ${done ? matchBlock(l) : ''}
       </div>
       <div style="width:150px">
         ${done ? `<div style="text-align:right"><b>${l.quantity ?? '—'}</b> ${esc(l.unit || '')}</div>`
@@ -256,7 +261,7 @@ function drawLines(done){
     const go = d => { page += d; drawLines(done); $('lines').scrollIntoView({behavior: 'smooth', block: 'start'}); };
     if (pages > 1) { $('pprev').onclick = () => go(-1); $('pnext').onclick = () => go(1); }
   }
-  if (done) return;
+  if (done) { box.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { openAll[b.dataset.all] = true; drawLines(true); }); return; }
   box.querySelectorAll('[data-f]').forEach(el => el.oninput = () => {
     const l = lines[+el.dataset.i], f = el.dataset.f;
     l[f] = f === 'quantity' ? (el.value.trim() === '' ? null : Number(el.value.replace(',', '.'))) : el.value;
@@ -266,6 +271,25 @@ function drawLines(done){
     const [l] = lines.splice(+b.dataset.del, 1); if (l.id) removed.push(l.id);
     drawLines(false);
   });
+}
+
+// ---- 4.1 matching results under each confirmed line (contact details come in 4.3) ----
+const MT = {exact: ['Exact', 'var(--green)'], partial: ['Partial', 'var(--amber)'], category: ['Category-level', 'var(--mut)']};
+function matchBlock(l){
+  const m = MATCH[l.id];
+  if (!m) return '';
+  const head = m.needs?.length ? `<div class="sm mut" style="margin-bottom:4px">Needs: ${m.needs.map(esc).join(', ')} (only suppliers who declare it are shown)</div>` : '';
+  if (m.not_in_list) return `<div class="sm" style="margin-top:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px">Not in our product list yet${m.proposed_category ? ` (${esc(m.proposed_category.replace(/>/g, '›'))})` : ''}. We'll look for suppliers and let you know.</div>`;
+  if (!m.matches.length) return `<div class="sm" style="margin-top:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px">${head}No registered supplier for this yet. We'll invite matching suppliers and notify you.</div>`;
+  const all = openAll[l.id], list = all ? m.matches : m.matches.slice(0, 5);
+  return `<div style="margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px">${head}
+    ${list.map(x => `<div class="row" style="gap:8px;padding:6px 0;align-items:baseline;flex-wrap:wrap">
+      <span class="pill" style="border-color:${MT[x.match][1]};color:${MT[x.match][1]}">${MT[x.match][0]}</span>
+      <b class="sm">${esc(x.name)}</b><span class="sm mut">${esc([x.city, x.country].filter(Boolean).join(', '))} · ${esc(x.type || '')}</span>
+      ${x.under_review ? '<span class="pill">Under review</span>' : ''}
+      ${x.unconfirmed?.length ? `<span class="sm mut">Unconfirmed: ${x.unconfirmed.map(esc).join(', ')}</span>` : ''}</div>`).join('')}
+    ${!all && m.matches.length > 5 ? `<button class="x" data-all="${l.id}" style="font-size:13px">Show all ${m.matches.length}</button>` : ''}
+    <div class="sm mut" style="margin-top:4px">Size, rating and material: confirm with the supplier.</div></div>`;
 }
 
 // Step 1 done: check the lines, save edits, then go to the quick questions
