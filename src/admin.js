@@ -25,7 +25,7 @@ function signin(){
     const err = document.getElementById('err'); err.textContent=''; go.disabled=true;
     EMAIL = document.getElementById('em').value.trim().toLowerCase();
     if (!SENT) {
-      const {error} = await SB.auth.signInWithOtp({email:EMAIL, options:{shouldCreateUser:false}});
+      const {error} = await SB.auth.signInWithOtp({email:EMAIL, options:{shouldCreateUser:true}});
       go.disabled=false;
       if (error) { err.textContent = 'Could not send a code to that address.'; return; }
       SENT = true; signin(); toast('Code sent. Check your email.');
