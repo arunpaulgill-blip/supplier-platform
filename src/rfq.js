@@ -80,11 +80,12 @@ function mount(ctx){
   composer();
 }
 
+const MAX_LINES = 10;
 function composer(){
   clearTimeout(pollTimer); current = null;
   app.innerHTML = `<div class="card" style="max-width:820px;margin:24px auto">
       <h2>What do you need?</h2>
-      <p class="sub">Paste an RFQ or item list, or attach a PDF, Excel, Word file or photo. We'll read it into lines for you to check.</p>
+      <p class="sub">Paste an RFQ or item list, or attach a PDF, Excel, Word file or photo. We'll read it into lines for you to check. Up to ${MAX_LINES} lines per requirement.</p>
       <textarea id="txt" rows="7" placeholder="e.g. 2 x 1/2&quot; ball valve, Class 150, RF, Alloy C276 trim&#10;or paste your whole RFQ here" style="width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--field);font:inherit;resize:vertical"></textarea>
       <div id="flist" class="chips" style="margin-top:10px"></div>
       <div class="row" style="margin-top:12px;justify-content:space-between">
@@ -205,13 +206,14 @@ function review(fresh){
       <button class="btn ghost" id="back">← All requirements</button></div>
     ${done ? `<div class="note" style="margin-top:14px">✓ Confirmed. Supplier matching opens in the next update.</div>`
            : `<div class="note" style="margin-top:14px">Check each line. Fix anything we misread, remove lines you don't need, then confirm.${notes ? ` <b>${notes} line${notes === 1 ? '' : 's'}</b> could use more detail for an exact match.` : ''}</div>`}
+    ${res.total_lines > (res.max_lines || MAX_LINES) ? `<div class="note" style="margin-top:10px;border-color:var(--amber)">This RFQ has <b>${esc(res.total_lines)} lines</b>. We read the first ${esc(res.max_lines || MAX_LINES)}. Please send the rest as a new requirement, up to ${MAX_LINES} lines at a time.</div>` : ''}
     <div id="lines" style="margin-top:6px"></div>
     ${done ? '' : `<div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn ghost" id="addl">+ Add a line</button>
       <button class="btn" id="confirm">Confirm ${lines.length} line${lines.length === 1 ? '' : 's'}</button></div>`}
     <p class="sm" id="err" style="color:var(--red);min-height:1em;margin:8px 0 0"></p></div>`;
   $('back').onclick = composer;
   drawLines(done);
-  if (!done) { $('addl').onclick = () => { lines.push({id: null, line_no: (lines.at(-1)?.line_no || 0) + 1, description: '', quantity: null, unit: 'EA', missing: [], checks: [], _new: true, _dirty: true}); drawLines(false); }; $('confirm').onclick = confirm; }
+  if (!done) { $('addl').onclick = () => { if (lines.length >= MAX_LINES) { $('err').textContent = `Up to ${MAX_LINES} lines per requirement. Send more lines as a new requirement.`; return; } lines.push({id: null, line_no: (lines.at(-1)?.line_no || 0) + 1, description: '', quantity: null, unit: 'EA', missing: [], checks: [], _new: true, _dirty: true}); drawLines(false); }; $('confirm').onclick = confirm; }
   if (fresh) toast(`Read ${lines.length} line${lines.length === 1 ? '' : 's'}. Please check them.`);
 }
 
