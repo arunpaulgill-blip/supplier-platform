@@ -344,14 +344,16 @@ function drawTop(){
 function contactBit(id){
   const c = CONTACTS[id];
   if (!c) return `<button class="btn ghost" data-sc="${esc(id)}" style="padding:4px 12px;font-size:13px">Show contact</button>`;
-  const subj = encodeURIComponent(`Request for quotation: ${current.title || 'our requirement'}`);
-  const web = c.website ? String(c.website).replace(/^https?:\/\//i, '') : '';
-  return `<span class="sm" style="display:inline-block;text-align:left;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field)">
-    ${c.contact_name ? `<b>${esc(c.contact_name)}</b>${c.position ? ` · ${esc(c.position)}` : ''}<br>` : ''}
-    ${c.email ? `<a href="mailto:${esc(c.email)}?subject=${subj}">${esc(c.email)}</a>` : ''}${c.phone ? ` · <a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a>` : ''}
-    ${web ? `<br><a href="${esc(/^https?:/i.test(c.website) ? c.website : 'https://' + c.website)}" target="_blank" rel="noopener">${esc(web)}</a>` : ''}</span>`;
+  const rows = [c.contact_name && `${c.contact_name}${c.position ? ' · ' + c.position : ''}`, c.email, c.phone || c.company_phone, c.website && String(c.website).replace(/^https?:\/\//i, '')].filter(Boolean);
+  return `<span class="sm" style="display:inline-block;text-align:left;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field);user-select:text">
+    ${rows.map(esc).join('<br>')}<br><button class="x" data-copy="${esc(id)}" style="font-size:12px;padding:2px 0">Copy</button></span>`;
 }
 function wireContacts(root){
+  root.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+    const c = CONTACTS[b.dataset.copy]; if (!c) return;
+    const text = [c.name, c.contact_name && `${c.contact_name}${c.position ? ', ' + c.position : ''}`, c.email, c.phone || c.company_phone, c.website].filter(Boolean).join('\n');
+    try { await navigator.clipboard.writeText(text); toast('Contact copied.'); } catch (e) { toast('Select the text to copy it.'); }
+  });
   root.querySelectorAll('[data-sc]').forEach(b => b.onclick = async () => {
     b.disabled = true; b.textContent = 'Loading…';
     const {data, error} = await SB.rpc('show_contact', {p_rfq: current.id, p_supplier: b.dataset.sc});
