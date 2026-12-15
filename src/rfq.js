@@ -15,7 +15,7 @@ const loadScript = src => loaded[src] || (loaded[src] = new Promise((ok, bad) =>
 }));
 const MAX_MB = 20, MAX_UPLOADS = 6;
 
-let SB, U, B, app, esc, toast, CATS = {}, files = [], current = null, lines = [], removed = [], pollTimer = null, MATCH = {}, openAll = {};
+let SB, U, B, app, esc, toast, CATS = {}, files = [], current = null, lines = [], removed = [], pollTimer = null, MATCH = {}, openAll = {}, FILTER = 'both';
 const $ = id => document.getElementById(id);
 const sizeMB = f => (f.size / 1048576).toFixed(1);
 const ext = n => (String(n).toLowerCase().match(/\.([a-z0-9]+)$/) || [,''])[1];
@@ -200,7 +200,8 @@ async function open(id, fresh){
   lines = (ls || []).map(l => ({...l})); removed = []; page = 0; MATCH = {}; openAll = {};
   if (r.status === 'confirmed') {
     const {data: m, error: me} = await SB.rpc('match_rfq', {p_rfq: id});
-    if (!me && m) (m.lines || []).forEach(x => MATCH[x.line_id] = x); else MATCH._error = true;
+    if (!me && m) { (m.lines || []).forEach(x => MATCH[x.line_id] = x); MATCH._n = (m.lines || []).length; } else MATCH._error = true;
+    FILTER = ['local', 'international', 'both'].includes(r.answers?.source_from) ? r.answers.source_from : 'both';
   }
   review(fresh);
 }
@@ -213,7 +214,7 @@ function review(fresh){
     <div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2>${esc(r.title || 'Your requirement')}</h2>
       <p class="sub" style="margin:4px 0 0">${lines.length} line${lines.length === 1 ? '' : 's'}${meta ? ' · ' + meta : ''}</p></div>
       <button class="btn ghost" id="back">← All requirements</button></div>
-    ${done ? `<div class="note" style="margin-top:14px">✓ Confirmed. Matching suppliers are shown under each line.${MATCH._error ? ' <span style="color:var(--red)">Could not load suppliers, please refresh.</span>' : ''}</div>${answersSummary(r.answers)}`
+    ${done ? `<div class="note" style="margin-top:14px">✓ Confirmed. Best coverage first, then suppliers under each line.${MATCH._error ? ' <span style="color:var(--red)">Could not load suppliers, please refresh.</span>' : ''}</div>${answersSummary(r.answers)}<div id="restop"></div>`
            : `<div class="note" style="margin-top:14px"><b>Step 1 of 2:</b> check each line. Fix anything we misread, remove lines you don't need, add any missing quantity.${notes ? ` <b>${notes} line${notes === 1 ? '' : 's'}</b> could use more detail for an exact match.` : ''}</div>`}
     ${res.total_lines > (res.max_lines || MAX_LINES) ? `<div class="note" style="margin-top:10px;border-color:var(--amber)">This RFQ has <b>${esc(res.total_lines)} lines</b>. We read the first ${esc(res.max_lines || MAX_LINES)}. Please send the rest as a new requirement, up to ${MAX_LINES} lines at a time.</div>` : ''}
     <div id="lines" style="margin-top:6px"></div>
@@ -223,6 +224,7 @@ function review(fresh){
     <p class="sm" id="err" style="color:var(--red);min-height:1em;margin:8px 0 0"></p></div>`;
   $('back').onclick = composer;
   drawLines(done);
+  if (done) drawTop();
   if (!done) { $('addl').onclick = () => { if (lines.length >= MAX_LINES) { $('err').textContent = `Up to ${MAX_LINES} lines per requirement. Send more lines as a new requirement.`; return; } lines.push({id: null, line_no: (lines.at(-1)?.line_no || 0) + 1, description: '', quantity: null, unit: 'EA', missing: [], checks: [], _new: true, _dirty: true}); page = Math.floor((lines.length - 1) / PER_PAGE); drawLines(false); }; $('confirm').onclick = confirm; }
   if (fresh) toast(`Read ${lines.length} line${lines.length === 1 ? '' : 's'}. Please check them.`);
 }
@@ -261,7 +263,11 @@ function drawLines(done){
     const go = d => { page += d; drawLines(done); $('lines').scrollIntoView({behavior: 'smooth', block: 'start'}); };
     if (pages > 1) { $('pprev').onclick = () => go(-1); $('pnext').onclick = () => go(1); }
   }
-  if (done) { box.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { openAll[b.dataset.all] = true; drawLines(true); }); return; }
+  if (done) {
+    box.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { openAll[b.dataset.all] = true; drawLines(true); });
+    box.querySelectorAll('[data-src]').forEach(b => b.onclick = () => { FILTER = b.dataset.src; drawTop(); drawLines(true); });
+    return;
+  }
   box.querySelectorAll('[data-f]').forEach(el => el.oninput = () => {
     const l = lines[+el.dataset.i], f = el.dataset.f;
     l[f] = f === 'quantity' ? (el.value.trim() === '' ? null : Number(el.value.replace(',', '.'))) : el.value;
@@ -281,15 +287,54 @@ function matchBlock(l){
   const head = m.needs?.length ? `<div class="sm mut" style="margin-bottom:4px">Needs: ${m.needs.map(esc).join(', ')} (only suppliers who declare it are shown)</div>` : '';
   if (m.not_in_list) return `<div class="sm" style="margin-top:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px">Not in our product list yet${m.proposed_category ? ` (${esc(m.proposed_category.replace(/>/g, '›'))})` : ''}. We'll look for suppliers and let you know.</div>`;
   if (!m.matches.length) return `<div class="sm" style="margin-top:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px">${head}No registered supplier for this yet. We'll invite matching suppliers and notify you.</div>`;
-  const all = openAll[l.id], list = all ? m.matches : m.matches.slice(0, 5);
+  const vis = visible(m.matches);
+  if (!vis.length) return `<div class="sm" style="margin-top:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px">${head}No ${FILTER === 'local' ? 'local' : 'international'} supplier for this line. ${m.matches.length} ${FILTER === 'local' ? 'international' : 'local'} supplier${m.matches.length === 1 ? '' : 's'} found: <button class="x" data-src="both" style="font-size:13px">Show both</button></div>`;
+  const all = openAll[l.id], list = all ? vis : vis.slice(0, 5);
   return `<div style="margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px">${head}
     ${list.map(x => `<div class="row" style="gap:8px;padding:6px 0;align-items:baseline;flex-wrap:wrap">
       <span class="pill" style="border-color:${MT[x.match][1]};color:${MT[x.match][1]}">${MT[x.match][0]}</span>
       <b class="sm">${esc(x.name)}</b><span class="sm mut">${esc([x.city, x.country].filter(Boolean).join(', '))} · ${esc(x.type || '')}</span>
       ${x.under_review ? '<span class="pill">Under review</span>' : ''}
+      ${!x.local && x.serves_delivery ? `<span class="pill" style="border-color:var(--green);color:var(--green)">Delivers to ${esc(deliveryCountry())}</span>` : ''}
       ${x.unconfirmed?.length ? `<span class="sm mut">Unconfirmed: ${x.unconfirmed.map(esc).join(', ')}</span>` : ''}</div>`).join('')}
-    ${!all && m.matches.length > 5 ? `<button class="x" data-all="${l.id}" style="font-size:13px">Show all ${m.matches.length}</button>` : ''}
+    ${!all && vis.length > 5 ? `<button class="x" data-all="${l.id}" style="font-size:13px">Show all ${vis.length}</button>` : ''}
     <div class="sm mut" style="margin-top:4px">Size, rating and material: confirm with the supplier.</div></div>`;
+}
+
+// ---- 4.2 results: Source from filter and Best coverage table ----
+const deliveryCountry = () => current?.answers?.delivery?.country || 'your country';
+const visible = ms => ms.filter(x => FILTER === 'both' || (FILTER === 'local' ? x.local : !x.local));
+function drawTop(){
+  const box = $('restop'); if (!box || MATCH._error) return;
+  const svc = !!current.result?.is_services;
+  const ls = lines.map(l => MATCH[l.id]).filter(Boolean), n = ls.length;
+  const cov = new Map();
+  ls.forEach(m => visible(m.matches).forEach(x => {
+    const c = cov.get(x.supplier_id) || {x, exact: 0, partial: 0, category: 0, lines: []};
+    c[x.match]++; c.lines.push(m.line_no); cov.set(x.supplier_id, c);
+  }));
+  const rows = [...cov.values()].map(c => ({...c, total: c.exact + c.partial + c.category}))
+    .sort((a, b) => b.total - a.total || (b.exact + b.partial) - (a.exact + a.partial) || b.exact - a.exact || (a.x.under_review - b.x.under_review) || a.x.name.localeCompare(b.x.name));
+  const chip = (v, t) => `<button class="chip ${FILTER === v ? 'on' : ''}" data-src="${v}">${t}</button>`;
+  const filt = svc ? '' : `<div class="row" style="gap:8px;align-items:center;margin:14px 0 4px"><span class="sm mut">Source from:</span>
+    <div class="chips" style="margin:0">${chip('local', `Local (in ${esc(deliveryCountry())})`)}${chip('international', 'International')}${chip('both', 'Both')}</div></div>`;
+  const top = rows.slice(0, 10);
+  const table = n < 2 ? '' : !rows.length ? `<p class="sm mut" style="margin:10px 0">No suppliers for this filter yet.</p>` : `
+    <h3 style="font-size:16px;margin:14px 0 6px">Best coverage</h3>
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">
+      <thead><tr class="mut" style="text-align:left;font-size:12px">
+        <th style="padding:6px 8px 6px 0">Supplier</th><th style="padding:6px 8px">Location</th><th style="padding:6px 8px">Covers</th>
+        <th style="padding:6px 8px;color:var(--green)">Exact</th><th style="padding:6px 8px;color:var(--amber)">Partial</th><th style="padding:6px 8px">Category-level</th></tr></thead>
+      <tbody>${top.map(c => `<tr style="border-top:1px solid var(--line)">
+        <td style="padding:8px 8px 8px 0"><b>${esc(c.x.name)}</b>${c.x.under_review ? ' <span class="pill">Under review</span>' : ''}<div class="sm mut">${esc(c.x.type || '')}</div></td>
+        <td style="padding:8px">${esc([c.x.city, c.x.country].filter(Boolean).join(', '))}${!c.x.local && c.x.serves_delivery ? `<div class="sm" style="color:var(--green)">Delivers to ${esc(deliveryCountry())}</div>` : ''}</td>
+        <td style="padding:8px;white-space:nowrap"><b>${c.total} of ${n}</b> lines<div class="sm mut" title="Line numbers">Lines ${c.lines.sort((a, b) => a - b).join(', ')}</div></td>
+        <td style="padding:8px">${c.exact || '–'}</td><td style="padding:8px">${c.partial || '–'}</td><td style="padding:8px">${c.category || '–'}</td></tr>`).join('')}</tbody>
+    </table></div>
+    ${rows.length > 10 ? `<p class="sm mut">Top 10 of ${rows.length} suppliers.</p>` : ''}
+    <h3 style="font-size:16px;margin:18px 0 0">Suppliers per line</h3>`;
+  box.innerHTML = filt + table;
+  box.querySelectorAll('[data-src]').forEach(b => b.onclick = () => { FILTER = b.dataset.src; drawTop(); drawLines(true); });
 }
 
 // Step 1 done: check the lines, save edits, then go to the quick questions
