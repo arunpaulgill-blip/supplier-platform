@@ -9,7 +9,8 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const MODEL = "claude-haiku-5-5";
 const PRICE_IN = 0.10 / 1e6, PRICE_OUT = 0.50 / 1e6; // USD per token, prompts under 100k tokens
-const MAX_SITE_CHARS = 30000;
+const MAX_SITE_CHARS = 50000;
+const MAX_PAGES = 8; // homepage + up to 7 linked pages, product pages first
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const MAX_CHECKS_PER_DAY = 3;
 const ALLOWED_ORIGINS = ["https://arunpaulgill-blip.github.io"];
@@ -112,11 +113,11 @@ async function readWebsite(site: string) {
   const origin = new URL(home.finalUrl).origin;
   const links = [...home.html.matchAll(/href=["']([^"'#]+)["']/gi)].map((m) => m[1])
     .map((h) => { try { return new URL(h, home.finalUrl).href; } catch { return null; } })
-    .filter((h): h is string => !!h && h.startsWith(origin) && /product|about|service|catalog|solution|brand/i.test(h));
-  for (const l of [...new Set(links)].slice(0, 3)) {
-    const p = await fetchText(l);
-    if (p) pages.push({ url: l, text: htmlToText(p.html) });
-  }
+    .filter((h): h is string => !!h && h.startsWith(origin) && h !== home.finalUrl && !/\.(pdf|jpe?g|png|gif|zip|docx?|xlsx?)(\?|$)/i.test(h) && /product|about|service|catalog|solution|brand|item|categor|supply|range/i.test(h));
+  const rank = (h: string) => (/product|catalog|item|categor|range|supply/i.test(h) ? 0 : /service|solution|brand/i.test(h) ? 1 : 2);
+  const picked = [...new Set(links)].sort((a, b) => rank(a) - rank(b)).slice(0, MAX_PAGES - 1);
+  const fetched = await Promise.all(picked.map((l) => fetchText(l)));
+  fetched.forEach((p, i) => { if (p) pages.push({ url: picked[i], text: htmlToText(p.html) }); });
   let budget = MAX_SITE_CHARS;
   for (const p of pages) { p.text = p.text.slice(0, Math.max(0, Math.min(p.text.length, budget))); budget -= p.text.length; }
   return { pages: pages.filter((p) => p.text), reachable: true };
