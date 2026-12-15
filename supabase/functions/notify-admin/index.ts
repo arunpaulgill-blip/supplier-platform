@@ -8,6 +8,7 @@ const LABEL: Record<string, string> = {
   registration: "New registration",
   document: "Document uploaded",
   taxonomy: "New product type proposed",
+  "profile change": "Live supplier edited profile (back to review)",
 };
 
 Deno.serve(async () => {

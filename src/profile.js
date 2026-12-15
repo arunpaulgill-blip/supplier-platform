@@ -91,7 +91,7 @@ const when = t => t ? new Date(t).toLocaleDateString('en-GB',{day:'numeric',mont
 function statusCard(s){
   const st = s.status;
   const [dot, title, text] =
-    st==='live' ? ['live','Live','Buyers can find you. Keep your products and documents up to date.'] :
+    st==='live' ? ['live','Live','Buyers can find you. Changing your company details, products, special capabilities or approvals sends your listing back to review until we check it. Contact details and documents don\'t.'] :
     st==='hidden' ? ['hidden','Hidden','Your listing is not shown to buyers. Please contact us.'] :
     ['', 'Under review', st==='under review'
       ? 'We are checking your business. Upload your CR, VAT and certificates below to speed this up.'
@@ -200,15 +200,30 @@ const SAVE = {
     r = await SB.from('suppliers').update({special_capabilities: picked('special')}).eq('id', P.s.id); if (r.error) throw r.error;
   },
   ap: async () => {
+    const now = [...picked('appr').map(n=>'approval|'+n), ...picked('certs').map(n=>'certificate|'+n)].sort().join(',');
+    const was = P.appr.map(x=>x.kind+'|'+x.name).sort().join(',');
+    if (now === was) return;
     const rows = [...picked('appr').map(n=>({supplier_id:P.s.id, kind:'approval', name:n})), ...picked('certs').map(n=>({supplier_id:P.s.id, kind:'certificate', name:n}))];
     let r = await SB.from('supplier_approvals').delete().eq('supplier_id', P.s.id); if (r.error) throw r.error;
     if (rows.length) { r = await SB.from('supplier_approvals').insert(rows); if (r.error) throw r.error; }
+    P.appr = rows.map(x=>({kind:x.kind, name:x.name}));
   }
 };
 
+// after any change, re-read the status: a live supplier who changes key details goes back to review
+async function refreshStatus(){
+  const was = P.s.status;
+  const {data} = await SB.from('suppliers').select('status').eq('id', P.s.id).single();
+  if (data && data.status !== was) {
+    P.s.status = data.status;
+    const card = app.querySelector('.status'); if (card) card.outerHTML = statusCard(P.s);
+    if (was === 'live' && data.status === 'under review') toast('Saved. Your listing is back under review while we check the change.');
+  }
+}
+
 function wire(){
   app.querySelectorAll('[data-chip]').forEach(b => b.onclick = () => { b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); });
-  app.querySelectorAll('[data-save]').forEach(b => b.onclick = () => guard(b, async () => { await SAVE[b.dataset.save](); done(b.dataset.save); }));
+  app.querySelectorAll('[data-save]').forEach(b => b.onclick = () => guard(b, async () => { await SAVE[b.dataset.save](); done(b.dataset.save); await refreshStatus(); }));
   $('addCat').onchange = () => {
     const v = $('addCat').value, s = $('addSub');
     const subs = CATS.filter(c => (c.grp+'|'+c.category) === v);
@@ -222,14 +237,14 @@ function wire(){
     const {data, error} = await SB.from('supplier_capabilities').insert({supplier_id:P.s.id, category_id:id, came_from:'typed'})
       .select('id,category_id,came_from,categories(grp,category,subcategory,status)').single();
     if (error) throw error;
-    P.caps.push(data); render(); toast('Added.');
+    P.caps.push(data); render(); toast('Added.'); await refreshStatus();
   });
   app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
     if (!b.dataset.armed) { b.dataset.armed='1'; b.textContent='Remove?'; b.style.fontSize='14px'; b.style.color='var(--red)'; setTimeout(()=>{ if(b.isConnected){ delete b.dataset.armed; b.textContent='×'; b.style.fontSize=''; b.style.color=''; } }, 4000); return; }
     guard(b, async () => {
       const {error} = await SB.from('supplier_capabilities').delete().eq('id', b.dataset.del);
       if (error) throw error;
-      P.caps = P.caps.filter(x => x.id !== b.dataset.del); render(); toast('Removed.');
+      P.caps = P.caps.filter(x => x.id !== b.dataset.del); render(); toast('Removed.'); await refreshStatus();
     });
   });
   $('upDocs').onclick = () => guard($('upDocs'), async () => {
