@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Admin review</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f5f7;--card:#fff;--ink:#1d1d1f;--mut:#6e6e73;--line:#d2d2d7;--field:#fff;--blue:#0071e3;--soft:#e8f1fc;--red:#d70015;--green:#1d8a3a;--amber:#b25e00}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--ink:#f5f5f7;--mut:#a1a1a6;--line:#38383a;--field:#2c2c2e;--blue:#2997ff;--soft:#0a2a4a;--red:#ff453a;--green:#30d158;--amber:#ff9f0a}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3{margin:0;letter-spacing:-.02em}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(20px);border-bottom:1px solid var(--line)}
+.bar .in{max-width:1000px;margin:0 auto;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mark{font-weight:600}.mark i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--blue);margin-right:8px}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 16px 80px}
+.card{background:var(--card);border-radius:16px;padding:18px 20px;box-shadow:0 1px 20px #0000000a;margin-bottom:12px}
+.signin{max-width:420px;margin:60px auto}
+.signin h1{font-size:28px;margin-bottom:6px}
+.mut{color:var(--mut)}.sm{font-size:13px}
+input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+.btn{border:0;border-radius:980px;padding:8px 16px;background:var(--blue);color:#fff;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--blue);border:1px solid var(--line)}
+.btn.red{background:var(--red)}.btn.green{background:var(--green)}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 16px}
+.tab{border:1px solid var(--line);background:var(--card);border-radius:980px;padding:7px 14px;cursor:pointer}
+.tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab b{margin-left:6px;font-weight:600}
+.pill{display:inline-block;font-size:12px;padding:2px 9px;border-radius:980px;border:1px solid var(--line);color:var(--mut)}
+.pill.live{color:var(--green);border-color:var(--green)}.pill.rev{color:var(--amber);border-color:var(--amber)}.pill.hid{color:var(--red);border-color:var(--red)}
+.head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;cursor:pointer}
+.head h3{font-size:18px}
+.sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.sec h4{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent)}
+.li:last-child{border-bottom:0}
+.flag{color:var(--red)}.ok{color:var(--green)}.pend{color:var(--amber);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;display:none;z-index:9;max-width:90vw}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+label.l{font-size:12px;color:var(--mut);display:block;margin-bottom:4px}
+</style>
+</head>
+<body>
+<header class="bar"><div class="in"><span class="mark"><i></i>Supplier Network · Admin</span><span id="who" class="sm mut"></span></div></header>
+<main class="wrap" id="app"></main>
+<div class="msg" id="msg"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="src/admin.js"></script>
+</body>
+</html>
