@@ -52,7 +52,7 @@ ${field('year','Year founded','number',S.co.year,{optional:1,ph:'e.g. 2008'})}</
 
 ()=>{const d=dom(S.co.web);
 if(verified())return`<h2>Your company email.</h2><p class="sub">Verified.</p><div class="note"><span class="ok">✓ ${esc(S.email)} is verified.</span> <button type="button" class="link" id="changeEmail">Use a different email</button></div>`;
-return`<h2>Your company email.</h2><p class="sub">We email a code here. It also receives buyer enquiries.</p>
+return`<h2>Your company email.</h2><p class="sub">We email an 8-digit code here. It also receives buyer enquiries.</p>
 <div class="note">Company email only. Free email like Gmail, Yahoo or Hotmail can't be used to register as a supplier.</div>
 ${field('email','Company email','email',S.email,{ph:d?'name@'+d:'name@yourcompany.com',ac:'email',err:''})}
 <div id="emailHint"></div>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Supplier Registration</title>
-<meta name="claude:search" content="A live supplier registration page for an industrial oil, gas and petrochemical supplier network. Suppliers enter company details and type, verify a company email with a 6-digit code, run an AI quick scan of their website that suggests products, confirm their categories, then add regions, approvals and a plan. Clean Apple-style onboarding wizard.">
+<meta name="claude:search" content="A live supplier registration page for an industrial oil, gas and petrochemical supplier network. Suppliers enter company details and type, verify a company email with an 8-digit code, run an AI quick scan of their website that suggests products, confirm their categories, then add regions, approvals and a plan. Clean Apple-style onboarding wizard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -191,7 +191,7 @@ ${field('year','Year founded','number',S.co.year,{optional:1,ph:'e.g. 2008'})}</
 
 ()=>{const d=dom(S.co.web);
 if(verified())return`<h2>Your company email.</h2><p class="sub">Verified.</p><div class="note"><span class="ok">✓ ${esc(S.email)} is verified.</span> <button type="button" class="link" id="changeEmail">Use a different email</button></div>`;
-return`<h2>Your company email.</h2><p class="sub">We email a code here. It also receives buyer enquiries.</p>
+return`<h2>Your company email.</h2><p class="sub">We email an 8-digit code here. It also receives buyer enquiries.</p>
 <div class="note">Company email only. Free email like Gmail, Yahoo or Hotmail can't be used to register as a supplier.</div>
 ${field('email','Company email','email',S.email,{ph:d?'name@'+d:'name@yourcompany.com',ac:'email',err:''})}
 <div id="emailHint"></div>

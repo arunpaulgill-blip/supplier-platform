@@ -15,7 +15,7 @@ const pillCls = s => s==='live'?'live':(s==='under review'||s==='registered')?'r
 function signin(){
   document.getElementById('who').textContent='';
   app.innerHTML = `<div class="card signin"><h1>Admin sign in</h1>
-    <p class="mut">We'll email you a sign-in code.</p>
+    <p class="mut">We'll email you an 8-digit code.</p>
     <div style="margin:14px 0"><input id="em" type="email" placeholder="you@company.com" value="${esc(EMAIL)}" autocomplete="email"></div>
     ${SENT?`<div style="margin:0 0 14px"><input id="code" inputmode="numeric" maxlength="10" placeholder="Code from the email" autocomplete="one-time-code"></div>`:''}
     <div class="row"><button class="btn" id="go">${SENT?'Sign in':'Send code'}</button>${SENT?'<button class="btn ghost" id="resend">Send a new code</button>':''}</div>
