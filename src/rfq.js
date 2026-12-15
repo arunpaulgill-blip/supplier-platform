@@ -88,7 +88,7 @@ let MAX_LINES = 50, PER_PAGE = 10;
 let page = 0;
 function composer(){
   clearTimeout(pollTimer); current = null;
-  app.innerHTML = `<div class="card" style="max-width:820px;margin:24px auto">
+  app.innerHTML = `<div class="card" style="max-width:980px;margin:24px auto">
       <h2>What do you need?</h2>
       <p class="sub">Paste an RFQ or item list, or attach a PDF, Excel, Word file or photo. We'll read it into lines for you to check. Up to <span id="maxl">${MAX_LINES}</span> lines per requirement.</p>
       <textarea id="txt" rows="7" placeholder="e.g. 2 x 1/2&quot; ball valve, Class 150, RF, Alloy C276 trim&#10;or paste your whole RFQ here" style="width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--field);font:inherit;resize:vertical"></textarea>
@@ -100,7 +100,7 @@ function composer(){
       <p class="sm" id="err" style="color:var(--red);min-height:1em;margin:8px 0 0"></p>
       <p class="sm mut" style="margin:4px 0 0">Up to ${MAX_MB} MB per file. Old .doc and .xls files: please save as .docx or .xlsx, or paste the text.</p>
     </div>
-    <div class="card" style="max-width:820px;margin:0 auto 24px"><h3 style="font-size:17px;margin-bottom:8px">Your requirements</h3><div id="hist" class="sm mut">Loading…</div></div>`;
+    <div class="card" style="max-width:980px;margin:0 auto 24px"><h3 style="font-size:17px;margin-bottom:8px">Your requirements</h3><div id="hist" class="sm mut">Loading…</div></div>`;
   files = [];
   $('fin').onchange = e => { for (const f of e.target.files) addFile(f); e.target.value = ''; };
   const ta = $('txt');
@@ -160,19 +160,51 @@ async function send(){
   }
 }
 
+// ---- 4.5 tracker: the buyer's requirements with progress, and a history download (Excel) ----
+const fmtDate = d => new Date(d).toLocaleString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+const STATUS = {queued: ['Reading…', 'mut'], reading: ['Reading…', 'mut'], read: ['Check lines', 'pend'], failed: ['Could not read', 'bad'], confirmed: ['Confirmed', 'ok']};
 async function history(){
-  const [{data, error}, gu] = await Promise.all([SB.from('rfqs').select('id,title,status,created_at').order('created_at', {ascending: false}).limit(20), SB.rpc('my_gap_updates')]);
+  const [{data, error}, gu] = await Promise.all([SB.rpc('my_rfq_history', {p_with_lines: false, p_limit: 100}), SB.rpc('my_gap_updates')]);
   const h = $('hist'); if (!h) return;
   const ups = (gu && !gu.error && gu.data) || [];
   if (ups.length) h.insertAdjacentHTML('beforebegin', `<div class="note" style="border:1px solid var(--green)">${ups.map(u => `Good news: suppliers now found for <b>${u.lines} line${u.lines === 1 ? '' : 's'}</b> in <a href="#" data-upd="${esc(u.rfq_id)}">${esc(u.title || 'your requirement')}</a>.`).join('<br>')}</div>`);
   h.parentElement.querySelectorAll('[data-upd]').forEach(a => a.onclick = e => { e.preventDefault(); open(a.dataset.upd); });
   if (error) { h.textContent = 'Could not load your requirements.'; return; }
   if (!data.length) { h.textContent = 'Nothing yet. Your requirements will appear here.'; return; }
-  const label = {queued: 'Reading…', reading: 'Reading…', read: 'Check lines', failed: 'Could not read', confirmed: 'Confirmed'};
-  h.innerHTML = data.map(r => `<div class="item" style="cursor:pointer" data-open="${r.id}"><div><b style="color:var(--ink)">${esc(r.title || 'Requirement')}</b>
-      <div class="sm mut">${new Date(r.created_at).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}</div></div>
-      <span class="${r.status === 'confirmed' ? 'ok' : r.status === 'failed' ? 'bad' : r.status === 'read' ? 'pend' : 'mut'} sm">${label[r.status]}</span></div>`).join('');
+  const n = k => data.filter(r => r.status === k).length;
+  h.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px">
+      <span class="sm mut">${data.length} requirement${data.length === 1 ? '' : 's'} · ${n('confirmed')} confirmed${n('read') ? ` · <b style="color:var(--amber)">${n('read')} to check</b>` : ''}</span>
+      <button class="btn ghost" id="dl" style="padding:6px 14px;font-size:13px">Download history (Excel)</button></div>
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px;color:var(--ink)">
+      <thead><tr class="mut" style="text-align:left;font-size:12px"><th style="padding:6px 8px 6px 0">Requirement</th><th style="padding:6px 8px">Lines</th><th style="padding:6px 8px">Suppliers found</th><th style="padding:6px 8px">Contacted</th><th style="padding:6px 8px">Status</th></tr></thead>
+      <tbody>${data.map(r => `<tr data-open="${esc(r.id)}" style="border-top:1px solid var(--line);cursor:pointer">
+        <td style="padding:9px 8px 9px 0"><b>${esc(r.title || 'Requirement')}</b><div class="sm mut">${fmtDate(r.created_at)}${r.reference ? ' · ' + esc(r.reference) : ''}${r.delivery ? ' · ' + esc(r.delivery) : ''}</div></td>
+        <td style="padding:9px 8px">${r.lines || '–'}</td>
+        <td style="padding:9px 8px">${r.status === 'confirmed' ? `<b>${r.matched_lines}</b> of ${r.lines} lines` : '–'}</td>
+        <td style="padding:9px 8px">${r.contacted?.length ? `<span title="${esc(r.contacted.join(', '))}">${r.contacted.length} supplier${r.contacted.length === 1 ? '' : 's'}</span>` : '–'}</td>
+        <td style="padding:9px 8px"><span class="${STATUS[r.status][1]} sm">${STATUS[r.status][0]}</span></td></tr>`).join('')}</tbody></table></div>`;
   h.querySelectorAll('[data-open]').forEach(d => d.onclick = () => open(d.dataset.open));
+  $('dl').onclick = download;
+}
+async function download(){
+  const b = $('dl'); b.disabled = true; b.textContent = 'Preparing…';
+  try {
+    const [{data, error}] = await Promise.all([SB.rpc('my_rfq_history', {p_with_lines: true, p_limit: 500}), loadScript(LIBS.xlsx)]);
+    if (error) throw error;
+    const X = window.XLSX, d = v => v ? new Date(v) : '';
+    const reqs = data.map(r => ({'Date': d(r.created_at), 'Requirement': r.title || '', 'Reference': r.reference || '', 'Status': STATUS[r.status][0],
+      'Lines': r.lines || 0, 'Lines with suppliers': r.status === 'confirmed' ? r.matched_lines : '', 'Delivery': r.delivery || '', 'Source from': r.source_from || '',
+      'Incoterms': r.incoterms || '', 'Suppliers contacted': (r.contacted || []).join(', '), 'Confirmed on': d(r.confirmed_at)}));
+    const items = data.flatMap(r => (r.line_items || []).map(l => ({'Requirement': r.title || '', 'Reference': r.reference || '', 'Line': l.line_no,
+      'Description': l.description, 'Quantity': l.quantity ?? '', 'Unit': l.unit || '', 'Product type': l.product_type || 'Not in our list yet',
+      'Suppliers found': r.status === 'confirmed' ? l.suppliers : '', 'Top suppliers': (l.top || []).join(', ')})));
+    const wb = X.utils.book_new();
+    const add = (rows, name, widths) => { const ws = X.utils.json_to_sheet(rows.length ? rows : [{}], {cellDates: true, dateNF: 'dd mmm yyyy hh:mm'}); ws['!cols'] = widths.map(w => ({wch: w})); X.utils.book_append_sheet(wb, ws, name); };
+    add(reqs, 'Requirements', [18, 50, 16, 14, 7, 12, 22, 12, 10, 50, 18]);
+    add(items, 'Lines', [40, 16, 6, 70, 9, 7, 34, 10, 60]);
+    X.writeFile(wb, `Requirements history ${new Date().toISOString().slice(0, 10)}.xlsx`);
+  } catch (e) { toast((e && e.message) || 'Could not prepare the download.'); }
+  b.disabled = false; b.textContent = 'Download history (Excel)';
 }
 
 async function open(id, fresh){
