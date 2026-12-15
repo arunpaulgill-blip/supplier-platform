@@ -80,7 +80,8 @@ function mount(ctx){
   composer();
 }
 
-const MAX_LINES = 10;
+const MAX_LINES = 50, PER_PAGE = 10;
+let page = 0;
 function composer(){
   clearTimeout(pollTimer); current = null;
   app.innerHTML = `<div class="card" style="max-width:820px;margin:24px auto">
@@ -192,7 +193,7 @@ async function open(id, fresh){
     $('back').onclick = composer; return;
   }
   const {data: ls} = await SB.from('rfq_lines').select('*').eq('rfq_id', id).order('line_no');
-  lines = (ls || []).map(l => ({...l})); removed = [];
+  lines = (ls || []).map(l => ({...l})); removed = []; page = 0;
   review(fresh);
 }
 
@@ -208,18 +209,22 @@ function review(fresh){
            : `<div class="note" style="margin-top:14px">Check each line. Fix anything we misread, remove lines you don't need, then confirm.${notes ? ` <b>${notes} line${notes === 1 ? '' : 's'}</b> could use more detail for an exact match.` : ''}</div>`}
     ${res.total_lines > (res.max_lines || MAX_LINES) ? `<div class="note" style="margin-top:10px;border-color:var(--amber)">This RFQ has <b>${esc(res.total_lines)} lines</b>. We read the first ${esc(res.max_lines || MAX_LINES)}. Please send the rest as a new requirement, up to ${MAX_LINES} lines at a time.</div>` : ''}
     <div id="lines" style="margin-top:6px"></div>
+    <div id="pager" class="row" style="margin-top:10px;justify-content:center;gap:10px"></div>
     ${done ? '' : `<div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn ghost" id="addl">+ Add a line</button>
       <button class="btn" id="confirm">Confirm ${lines.length} line${lines.length === 1 ? '' : 's'}</button></div>`}
     <p class="sm" id="err" style="color:var(--red);min-height:1em;margin:8px 0 0"></p></div>`;
   $('back').onclick = composer;
   drawLines(done);
-  if (!done) { $('addl').onclick = () => { if (lines.length >= MAX_LINES) { $('err').textContent = `Up to ${MAX_LINES} lines per requirement. Send more lines as a new requirement.`; return; } lines.push({id: null, line_no: (lines.at(-1)?.line_no || 0) + 1, description: '', quantity: null, unit: 'EA', missing: [], checks: [], _new: true, _dirty: true}); drawLines(false); }; $('confirm').onclick = confirm; }
+  if (!done) { $('addl').onclick = () => { if (lines.length >= MAX_LINES) { $('err').textContent = `Up to ${MAX_LINES} lines per requirement. Send more lines as a new requirement.`; return; } lines.push({id: null, line_no: (lines.at(-1)?.line_no || 0) + 1, description: '', quantity: null, unit: 'EA', missing: [], checks: [], _new: true, _dirty: true}); page = Math.floor((lines.length - 1) / PER_PAGE); drawLines(false); }; $('confirm').onclick = confirm; }
   if (fresh) toast(`Read ${lines.length} line${lines.length === 1 ? '' : 's'}. Please check them.`);
 }
 
 function drawLines(done){
   const box = $('lines');
-  box.innerHTML = lines.map((l, i) => {
+  const pages = Math.max(1, Math.ceil(lines.length / PER_PAGE));
+  page = Math.min(Math.max(0, page), pages - 1);
+  const start = page * PER_PAGE;
+  box.innerHTML = lines.slice(start, start + PER_PAGE).map((l, j) => { const i = start + j;
     const cat = l.category_id ? CATS[l.category_id] || '' : '';
     const tag = cat ? `<span class="pill" style="border-color:var(--blue);color:var(--blue)">${esc(cat)}</span>`
               : l.proposed_category ? `<span class="pill" title="Not in our product list yet">New: ${esc(l.proposed_category.replace(/>/g, '›'))}</span>` : '';
@@ -239,6 +244,14 @@ function drawLines(done){
                   <button class="x" data-del="${i}" style="font-size:13px;margin-top:6px">Remove</button>`}
       </div></div>`;
   }).join('') || '<p class="mut">No lines. Add one below.</p>';
+  const pg = $('pager');
+  if (pg) {
+    pg.innerHTML = pages > 1 ? `<button class="btn ghost" id="pprev" ${page === 0 ? 'disabled' : ''}>← Previous</button>
+      <span class="sm">Page <b>${page + 1}</b> of ${pages} · lines ${start + 1}–${Math.min(start + PER_PAGE, lines.length)} of ${lines.length}</span>
+      <button class="btn ghost" id="pnext" ${page >= pages - 1 ? 'disabled' : ''}>Next →</button>` : '';
+    const go = d => { page += d; drawLines(done); $('lines').scrollIntoView({behavior: 'smooth', block: 'start'}); };
+    if (pages > 1) { $('pprev').onclick = () => go(-1); $('pnext').onclick = () => go(1); }
+  }
   if (done) return;
   box.querySelectorAll('[data-f]').forEach(el => el.oninput = () => {
     const l = lines[+el.dataset.i], f = el.dataset.f;
@@ -255,9 +268,9 @@ async function confirm(){
   const btn = $('confirm'), err = $('err'); err.textContent = '';
   if (!lines.length) { err.textContent = 'There are no lines to confirm.'; return; }
   const bad = lines.find(l => !String(l.description || '').trim());
-  if (bad) { err.textContent = `Line ${bad.line_no} has no description.`; return; }
+  if (bad) { page = Math.floor(lines.indexOf(bad) / PER_PAGE); drawLines(false); $('err').textContent = `Line ${bad.line_no} has no description.`; return; }
   const badQ = lines.find(l => l.quantity != null && !(l.quantity > 0));
-  if (badQ) { err.textContent = `Line ${badQ.line_no}: quantity must be a number above 0.`; return; }
+  if (badQ) { page = Math.floor(lines.indexOf(badQ) / PER_PAGE); drawLines(false); $('err').textContent = `Line ${badQ.line_no}: quantity must be a number above 0.`; return; }
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
     if (removed.length) { const {error} = await SB.from('rfq_lines').delete().in('id', removed); if (error) throw error; removed = []; }
