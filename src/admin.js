@@ -57,9 +57,9 @@ async function load(){
   }
   document.getElementById('who').innerHTML = `${esc(session.user.email)} · <a href="#" id="out" style="color:var(--blue)">Sign out</a>`;
   document.getElementById('out').onclick = e => { e.preventDefault(); out(); };
-  const [{data, error}, bq] = await Promise.all([SB.rpc('admin_overview'), SB.rpc('admin_buyers')]);
+  const [{data, error}, bq, dq] = await Promise.all([SB.rpc('admin_overview'), SB.rpc('admin_buyers'), SB.rpc('admin_demand')]);
   if (error || bq.error) { app.innerHTML = `<div class="card">Could not load: ${esc((error||bq.error).message)}</div>`; return; }
-  D = data; D.buyers = bq.data || []; render();
+  D = data; D.buyers = bq.data || []; D.demand = dq.data || []; render();
 }
 async function out(){ await SB.auth.signOut(); D=null; signin(); }
 
@@ -78,15 +78,17 @@ function counts(){
     docs: S.reduce((n,s) => n + s.documents.filter(d => d.check_status==='not checked').length, 0),
     pending: D.pending.length,
     buyers: D.buyers.filter(b => b.status==='pending approval').length,
+    demand: D.demand.reduce((n,g) => n + g.lines, 0),
     all: S.length
   };
 }
 function render(){
   const c = counts();
-  const T = [['review','To review',c.review],['flags','Red flags',c.flags],['docs','Documents',c.docs],['pending','New product types',c.pending],['buyers','Buyers',c.buyers],['all','All suppliers',c.all]];
+  const T = [['review','To review',c.review],['flags','Red flags',c.flags],['docs','Documents',c.docs],['pending','New product types',c.pending],['buyers','Buyers',c.buyers],['demand','Buyer demand',c.demand],['all','All suppliers',c.all]];
   let body = '';
   if (TAB==='pending') body = pendingView();
   else if (TAB==='buyers') body = buyersView();
+  else if (TAB==='demand') body = demandView();
   else {
     let list = D.suppliers;
     if (TAB==='review') list = list.filter(s => s.status==='registered' || s.status==='under review');
@@ -176,6 +178,23 @@ function buyersView(){
       ${b.status!=='rejected'?`<button class="btn ghost" data-buyer="rejected" data-id="${b.id}" style="color:var(--red)">Reject</button>`:''}</div></div>`).join('');
 }
 
+function demandView(){
+  if (!D.demand.length) return `<div class="card empty">No open buyer demand. Every confirmed line has suppliers.</div>`;
+  const opts = D.approved.map(a => `<option value="${a.id}">${esc(a.category)} › ${esc(a.subcategory)}</option>`).join('');
+  return `<p class="sm mut" style="margin:0 0 12px">Confirmed buyer lines with no supplier, or for products not in our list yet. Use it to decide which suppliers to invite and which product types to add. Lines clear themselves when the buyer next opens the requirement and suppliers are found.</p>` +
+    D.demand.map((g,i) => `<div class="card" data-dem="${i}">
+      <div class="head" style="cursor:default"><div><h3>${esc(g.label)}</h3>
+        <div class="sm mut">${g.lines} line${g.lines==1?'':'s'} · ${g.buyers} buyer${g.buyers==1?'':'s'}${g.countries.length?' · '+esc(g.countries.join(', ')):''}${g.needs.length?' · needs '+esc(g.needs.join(', ')):''} · last ${when(g.last_at)}</div>
+        <div class="sm" style="margin-top:6px">${g.samples.map(x => '“'+esc(x)+'”').join('<br>')}</div></div>
+        <span class="pill ${g.kind==='not in list'?'rev':'hid'}">${g.kind==='not in list'?'Not in our list':'No supplier yet'}</span></div>
+      ${g.kind==='not in list' ? `<div class="sec"><label class="l">File these lines under an existing product type</label>
+        <div class="row"><select class="lk" style="flex:1"><option value="">Choose…</option>${opts}</select>
+        <button class="btn ghost" data-link="${i}">File under it</button></div>
+        <p class="sm mut" style="margin:6px 0 0">Or add the product type first (Supabase), then file the lines here.</p></div>` : `<p class="sm mut" style="margin:10px 0 0">Invite suppliers for this product type. Buyers see them as soon as they register.</p>`}
+      <div class="row" style="margin-top:10px"><button class="btn ghost" data-dismiss="${i}" style="color:var(--red)">Dismiss</button></div>
+    </div>`).join('');
+}
+
 function confirmTwice(b, label){
   if (b.dataset.armed) return true;
   b.dataset.armed = '1'; const old = b.textContent; b.textContent = label;
@@ -212,6 +231,15 @@ function wire(){
   });
   app.querySelectorAll('[data-merge-to]').forEach(b => b.onclick = () =>
     act('admin_merge_category', {p_id:+b.dataset.mergeFrom, p_target:+b.dataset.mergeTo}, 'Merged. Suppliers moved, and the name kept as a search synonym.'));
+  app.querySelectorAll('[data-link]').forEach(b => b.onclick = () => {
+    const g = D.demand[+b.dataset.link], t = b.closest('[data-dem]').querySelector('.lk').value;
+    if (!t) { toast('Choose a product type.'); return; }
+    act('admin_link_demand', {p_ids:g.ids, p_category:+t}, 'Filed. Those buyer lines now match suppliers of that type.');
+  });
+  app.querySelectorAll('[data-dismiss]').forEach(b => b.onclick = () => {
+    if (!confirmTwice(b, 'Click again to dismiss')) return;
+    act('admin_dismiss_demand', {p_ids:D.demand[+b.dataset.dismiss].ids}, 'Dismissed.');
+  });
   app.querySelectorAll('[data-merge]').forEach(b => b.onclick = () => {
     const t = b.closest('[data-cat]').querySelector('.m').value;
     if (!t) { toast('Choose a type to merge into.'); return; }

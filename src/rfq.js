@@ -161,8 +161,11 @@ async function send(){
 }
 
 async function history(){
-  const {data, error} = await SB.from('rfqs').select('id,title,status,created_at').order('created_at', {ascending: false}).limit(20);
+  const [{data, error}, gu] = await Promise.all([SB.from('rfqs').select('id,title,status,created_at').order('created_at', {ascending: false}).limit(20), SB.rpc('my_gap_updates')]);
   const h = $('hist'); if (!h) return;
+  const ups = (gu && !gu.error && gu.data) || [];
+  if (ups.length) h.insertAdjacentHTML('beforebegin', `<div class="note" style="border:1px solid var(--green)">${ups.map(u => `Good news: suppliers now found for <b>${u.lines} line${u.lines === 1 ? '' : 's'}</b> in <a href="#" data-upd="${esc(u.rfq_id)}">${esc(u.title || 'your requirement')}</a>.`).join('<br>')}</div>`);
+  h.parentElement.querySelectorAll('[data-upd]').forEach(a => a.onclick = e => { e.preventDefault(); open(a.dataset.upd); });
   if (error) { h.textContent = 'Could not load your requirements.'; return; }
   if (!data.length) { h.textContent = 'Nothing yet. Your requirements will appear here.'; return; }
   const label = {queued: 'Reading…', reading: 'Reading…', read: 'Check lines', failed: 'Could not read', confirmed: 'Confirmed'};
@@ -200,7 +203,7 @@ async function open(id, fresh){
   lines = (ls || []).map(l => ({...l})); removed = []; page = 0; MATCH = {}; openAll = {}; CONTACTS = {};
   if (r.status === 'confirmed') {
     const {data: m, error: me} = await SB.rpc('match_rfq', {p_rfq: id});
-    if (!me && m) { (m.lines || []).forEach(x => MATCH[x.line_id] = x); MATCH._n = (m.lines || []).length; } else MATCH._error = true;
+    if (!me && m) { (m.lines || []).forEach(x => MATCH[x.line_id] = x); MATCH._n = (m.lines || []).length; SB.rpc('mark_gaps_seen', {p_rfq: id}).then(() => {}, () => {}); } else MATCH._error = true;
     FILTER = ['local', 'international', 'both'].includes(r.answers?.source_from) ? r.answers.source_from : 'both';
   }
   review(fresh);
