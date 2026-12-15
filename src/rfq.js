@@ -209,13 +209,13 @@ function review(fresh){
     <div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2>${esc(r.title || 'Your requirement')}</h2>
       <p class="sub" style="margin:4px 0 0">${lines.length} line${lines.length === 1 ? '' : 's'}${meta ? ' · ' + meta : ''}</p></div>
       <button class="btn ghost" id="back">← All requirements</button></div>
-    ${done ? `<div class="note" style="margin-top:14px">✓ Confirmed. Supplier matching opens in the next update.</div>`
-           : `<div class="note" style="margin-top:14px">Check each line. Fix anything we misread, remove lines you don't need, then confirm.${notes ? ` <b>${notes} line${notes === 1 ? '' : 's'}</b> could use more detail for an exact match.` : ''}</div>`}
+    ${done ? `<div class="note" style="margin-top:14px">✓ Confirmed. Supplier matching opens in the next update.</div>${answersSummary(r.answers)}`
+           : `<div class="note" style="margin-top:14px"><b>Step 1 of 2:</b> check each line. Fix anything we misread, remove lines you don't need, add any missing quantity.${notes ? ` <b>${notes} line${notes === 1 ? '' : 's'}</b> could use more detail for an exact match.` : ''}</div>`}
     ${res.total_lines > (res.max_lines || MAX_LINES) ? `<div class="note" style="margin-top:10px;border-color:var(--amber)">This RFQ has <b>${esc(res.total_lines)} lines</b>. We read the first ${esc(res.max_lines || MAX_LINES)}. Please send the rest as a new requirement, up to ${MAX_LINES} lines at a time.</div>` : ''}
     <div id="lines" style="margin-top:6px"></div>
     <div id="pager" class="row" style="margin-top:10px;justify-content:center;gap:10px"></div>
     ${done ? '' : `<div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn ghost" id="addl">+ Add a line</button>
-      <button class="btn" id="confirm">Confirm ${lines.length} line${lines.length === 1 ? '' : 's'}</button></div>`}
+      <button class="btn" id="confirm">Next: a few quick questions →</button></div>`}
     <p class="sm" id="err" style="color:var(--red);min-height:1em;margin:8px 0 0"></p></div>`;
   $('back').onclick = composer;
   drawLines(done);
@@ -264,33 +264,150 @@ function drawLines(done){
   });
   box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
     const [l] = lines.splice(+b.dataset.del, 1); if (l.id) removed.push(l.id);
-    drawLines(false); const c = $('confirm'); if (c) c.textContent = `Confirm ${lines.length} line${lines.length === 1 ? '' : 's'}`;
+    drawLines(false);
   });
 }
 
+// Step 1 done: check the lines, save edits, then go to the quick questions
 async function confirm(){
   const btn = $('confirm'), err = $('err'); err.textContent = '';
   if (!lines.length) { err.textContent = 'There are no lines to confirm.'; return; }
+  const jump = (l, msg) => { page = Math.floor(lines.indexOf(l) / PER_PAGE); drawLines(false); $('err').textContent = msg; };
   const bad = lines.find(l => !String(l.description || '').trim());
-  if (bad) { page = Math.floor(lines.indexOf(bad) / PER_PAGE); drawLines(false); $('err').textContent = `Line ${bad.line_no} has no description.`; return; }
-  const badQ = lines.find(l => l.quantity != null && !(l.quantity > 0));
-  if (badQ) { page = Math.floor(lines.indexOf(badQ) / PER_PAGE); drawLines(false); $('err').textContent = `Line ${badQ.line_no}: quantity must be a number above 0.`; return; }
+  if (bad) return jump(bad, `Line ${bad.line_no} has no description.`);
+  const noQ = lines.find(l => l.quantity == null);
+  if (noQ) return jump(noQ, `Line ${noQ.line_no} needs a quantity.`);
+  const badQ = lines.find(l => !(l.quantity > 0));
+  if (badQ) return jump(badQ, `Line ${badQ.line_no}: quantity must be a number above 0.`);
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
     if (removed.length) { const {error} = await SB.from('rfq_lines').delete().in('id', removed); if (error) throw error; removed = []; }
     for (const l of lines.filter(x => x._dirty)) {
       const row = {description: l.description.trim(), quantity: l.quantity, unit: (l.unit || '').trim() || null};
-      const q = l.id ? SB.from('rfq_lines').update(row).eq('id', l.id) : SB.from('rfq_lines').insert({...row, rfq_id: current.id, line_no: l.line_no});
-      const {error} = await q; if (error) throw error;
+      if (l.id) { const {error} = await SB.from('rfq_lines').update(row).eq('id', l.id); if (error) throw error; }
+      else { const {data, error} = await SB.from('rfq_lines').insert({...row, rfq_id: current.id, line_no: l.line_no}).select('id').single(); if (error) throw error; l.id = data.id; }
       l._dirty = false;
     }
-    const {error} = await SB.from('rfqs').update({status: 'confirmed'}).eq('id', current.id);
-    if (error) throw error;
-    toast('Confirmed.'); open(current.id);
+    A = {...(current.answers || {})};
+    questions();
   } catch (e) {
     err.textContent = (e && e.message) || String(e);
-    btn.disabled = false; btn.textContent = `Confirm ${lines.length} line${lines.length === 1 ? '' : 's'}`;
+    btn.disabled = false; btn.textContent = 'Next: a few quick questions →';
   }
+}
+
+// ---- Step 2: quick questions (3.4). Plain website code, no AI. ----
+let A = {};
+const CERTS = ['MTC EN 10204 3.1', 'MTC EN 10204 3.2', 'Third-party inspection', 'Calibration certificate', 'Certificate of origin'];
+const INCO = ['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'DAP', 'DDP', 'Not sure'];
+function splitPlace(t){
+  const p = String(t || '').split(',').map(x => x.trim()).filter(Boolean);
+  return p.length >= 2 ? {city: p.slice(0, -1).join(', '), country: p.at(-1)} : null;
+}
+function placeText(d){ return d ? [d.city, d.country].filter(Boolean).join(', ') : ''; }
+function questionList(){
+  const svc = !!current.result?.is_services;
+  const places = [];
+  const add = d => { if (d && d.city && d.country && !places.some(x => placeText(x).toLowerCase() === placeText(d).toLowerCase())) places.push(d); };
+  add(splitPlace(current.result?.delivery_location));
+  if (B && B.city && B.country) add({city: B.city, country: B.country});
+  const country = A.delivery?.country || places[0]?.country || 'my country';
+  const brands = [...new Set(lines.map(l => (l.brand || '').trim()).filter(Boolean))].slice(0, 4);
+  return [
+    {k: 'delivery', req: true, q: svc ? 'Where is the job?' : 'Where should it be delivered?', place: true,
+     opts: places.map(d => [placeText(d), placeText(d), d])},
+    {k: 'source_from', req: true, q: 'Where should suppliers come from?',
+     opts: svc ? [['local', `Local (in ${country})`], ['both', 'Local or from abroad']]
+               : [['local', `Local (in ${country})`], ['international', 'International'], ['both', 'Both']]},
+    !svc && {k: 'incoterms', q: 'Delivery terms (Incoterms)?', opts: INCO.map(x => [x, x]), type: 'Or type, e.g. DDP Jubail'},
+    {k: 'makes', q: 'Any approved makes or brands?', opts: [['Any make', 'Any make is fine'], ...(brands.length ? [[`As in the RFQ: ${brands.join(', ')}`, `As in the RFQ (${brands.join(', ')})`]] : [])], type: 'Or list them, e.g. Fisher, Cameron'},
+    {k: 'certificates', q: 'Which certificates do you need?', multi: true, opts: CERTS.map(x => [x, x]), none: 'None needed', type: 'Other certificate'},
+  ].filter(Boolean);
+}
+function shown(q, v){
+  if (v == null) return 'Skipped';
+  if (q.k === 'delivery') return placeText(v);
+  if (q.k === 'source_from') return (q.opts.find(o => o[0] === v) || [, v])[1];
+  if (Array.isArray(v)) return v.length ? v.join(', ') : 'None needed';
+  return String(v);
+}
+function answersSummary(a){
+  a = a || {};
+  const rows = [['Delivery', placeText(a.delivery)], ['Source from', {local: 'Local', international: 'International', both: 'Both'}[a.source_from] || ''],
+    ['Incoterms', a.incoterms], ['Makes', a.makes], ['Certificates', Array.isArray(a.certificates) ? (a.certificates.join(', ') || 'None needed') : '']].filter(r => r[1]);
+  return rows.length ? `<div class="sm" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:6px 18px">${rows.map(r => `<span><span class="mut">${r[0]}:</span> <b>${esc(r[1])}</b></span>`).join('')}</div>` : '';
+}
+const bubble = (t, me) => `<div style="display:flex;justify-content:${me ? 'flex-end' : 'flex-start'};margin:8px 0"><div style="max-width:80%;padding:9px 14px;border-radius:16px;${me ? 'background:var(--blue);color:#fff;border-bottom-right-radius:4px' : 'background:var(--soft);border-bottom-left-radius:4px'}">${t}</div></div>`;
+async function saveAnswers(){ try { await SB.from('rfqs').update({answers: A}).eq('id', current.id); } catch (e) { /* kept on the page; saved again at confirm */ } }
+
+function questions(){
+  const r = current, qs = questionList();
+  const cur = qs.find(q => !(q.k in A));
+  let chat = bubble(`Thanks. ${lines.length} line${lines.length === 1 ? '' : 's'} saved. A few quick questions so suppliers can quote properly:`);
+  for (const q of qs) {
+    chat += bubble(esc(q.q));
+    if (q === cur) break;
+    chat += `<div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin:8px 0"><button class="x" data-chg="${q.k}" style="font-size:13px">Change</button>
+      <div style="max-width:80%;padding:9px 14px;border-radius:16px;border-bottom-right-radius:4px;background:var(--blue);color:#fff">${esc(shown(q, A[q.k]))}</div></div>`;
+  }
+  app.innerHTML = `<div class="card" style="max-width:820px;margin:24px auto">
+    <div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2>${esc(r.title || 'Your requirement')}</h2>
+      <p class="sub" style="margin:4px 0 0"><b>Step 2 of 2:</b> quick questions</p></div>
+      <button class="btn ghost" id="lback">← Back to lines</button></div>
+    <div id="chat" style="margin-top:12px">${chat}</div>
+    <div id="ask" style="margin-top:8px"></div>
+    <p class="sm" id="err" style="color:var(--red);min-height:1em;margin:8px 0 0"></p></div>`;
+  $('lback').onclick = () => review(false);
+  app.querySelectorAll('[data-chg]').forEach(b => b.onclick = () => { delete A[b.dataset.chg]; questions(); });
+  const ask = $('ask');
+  if (!cur) {
+    ask.innerHTML = `${bubble('All set. Please confirm to send this requirement for supplier matching.')}
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="final">Confirm requirement</button></div>`;
+    $('final').onclick = finish;
+    return;
+  }
+  const chips = cur.opts.map((o, i) => `<button class="chip" data-o="${i}">${esc(o[1])}</button>`).join('');
+  if (cur.place) {
+    ask.innerHTML = `<div class="chips" style="justify-content:flex-end">${chips}<button class="chip" id="else">${cur.opts.length ? 'Somewhere else' : 'Type the place'}</button></div>
+      <div id="pl" class="row" style="display:${cur.opts.length ? 'none' : 'flex'};gap:8px;justify-content:flex-end;margin-top:8px">
+        <input id="pc" placeholder="City, e.g. Jubail" style="width:180px;padding:9px"><input id="pk" placeholder="Country, e.g. Saudi Arabia" style="width:200px;padding:9px"><button class="btn" id="pok">OK</button></div>`;
+    $('else').onclick = () => { $('pl').style.display = 'flex'; $('pc').focus(); };
+    ask.querySelectorAll('[data-o]').forEach(b => b.onclick = () => answer(cur, cur.opts[+b.dataset.o][2]));
+    $('pok').onclick = () => {
+      const city = $('pc').value.trim().slice(0, 80), country = $('pk').value.trim().slice(0, 80);
+      if (!city || !country) { $('err').textContent = 'Please type both the city and the country.'; return; }
+      answer(cur, {city, country});
+    };
+    return;
+  }
+  if (cur.multi) {
+    const pick = new Set();
+    ask.innerHTML = `<div class="chips" style="justify-content:flex-end">${chips}<button class="chip" id="none">${esc(cur.none)}</button></div>
+      <div class="row" style="gap:8px;justify-content:flex-end;margin-top:8px"><input id="ot" placeholder="${esc(cur.type)}" style="width:220px;padding:9px">
+        <button class="btn ghost" id="skip">Skip</button><button class="btn" id="mok">Done</button></div>`;
+    ask.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const v = cur.opts[+b.dataset.o][0]; pick.has(v) ? pick.delete(v) : pick.add(v); b.classList.toggle('on'); });
+    $('none').onclick = () => answer(cur, []);
+    $('skip').onclick = () => answer(cur, null);
+    $('mok').onclick = () => { const o = $('ot').value.trim().slice(0, 120); if (o) pick.add(o); if (!pick.size) { $('err').textContent = 'Pick at least one, tap None needed, or Skip.'; return; } answer(cur, [...pick]); };
+    return;
+  }
+  ask.innerHTML = `<div class="chips" style="justify-content:flex-end">${chips}</div>
+    ${cur.type || !cur.req ? `<div class="row" style="gap:8px;justify-content:flex-end;margin-top:8px">${cur.type ? `<input id="ty" placeholder="${esc(cur.type)}" style="width:240px;padding:9px"><button class="btn" id="tok">OK</button>` : ''}${cur.req ? '' : '<button class="btn ghost" id="skip">Skip</button>'}</div>` : ''}`;
+  ask.querySelectorAll('[data-o]').forEach(b => b.onclick = () => answer(cur, cur.opts[+b.dataset.o][0]));
+  if (!cur.req) $('skip').onclick = () => answer(cur, null);
+  if (cur.type) {
+    const go = () => { const v = $('ty').value.trim().slice(0, 200); if (!v) { $('err').textContent = 'Type an answer, tap a choice, or Skip.'; return; } answer(cur, v); };
+    $('tok').onclick = go; $('ty').onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
+}
+function answer(q, v){ A[q.k] = v; saveAnswers(); questions(); }
+
+async function finish(){
+  const btn = $('final'), err = $('err'); err.textContent = '';
+  btn.disabled = true; btn.textContent = 'Confirming…';
+  const {error} = await SB.from('rfqs').update({answers: A, status: 'confirmed'}).eq('id', current.id);
+  if (error) { err.textContent = error.message; btn.disabled = false; btn.textContent = 'Confirm requirement'; return; }
+  toast('Confirmed.'); open(current.id);
 }
 
 return { mount };
