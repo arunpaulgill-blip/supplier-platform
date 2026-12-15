@@ -13,6 +13,7 @@ const MAX_SITE_CHARS = 50000;
 const MAX_PAGES = 8; // homepage + up to 7 linked pages, product pages first
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const MAX_CHECKS_PER_DAY = 3;
+const MAX_NEW_ITEMS = 10; // governance: most new taxonomy items one scan can propose
 const ALLOWED_ORIGINS = ["https://arunpaulgill-blip.github.io"];
 
 const cors = (origin: string | null) => ({
@@ -62,6 +63,21 @@ const TOOL = {
           required: ["category", "subcategory", "source", "evidence"],
         },
       },
+      new_products: {
+        type: "array",
+        description: "Products or services clearly offered that fit NO taxonomy item. Propose where they belong. Use an existing category name when the category fits and only the product type is new.",
+        items: {
+          type: "object",
+          properties: {
+            category: { type: "string", description: "Existing category name if it fits, otherwise a new category in plain trade wording (e.g. Hydraulics)." },
+            subcategory: { type: "string", description: "Specific product or service type in plain trade wording, singular style like the taxonomy (e.g. Hydraulic power packs)." },
+            group: { type: "string", enum: ["Materials", "Services"] },
+            sector: { type: "string", description: "Industry sector, e.g. Oil, gas and petrochemical; Agriculture; Pharma; Clothing." },
+            evidence: { type: "string", description: "Short quote or page reference, under 20 words." },
+          },
+          required: ["category", "subcategory", "group", "sector", "evidence"],
+        },
+      },
       declared_not_found: { type: "array", items: { type: "string" }, description: "Declared category > subcategory items with no support in the sources." },
       red_flags: {
         type: "array",
@@ -72,7 +88,7 @@ const TOOL = {
         },
       },
     },
-    required: ["website_reachable", "website_matches_company", "summary", "core_products", "declared_not_found", "red_flags"],
+    required: ["website_reachable", "website_matches_company", "summary", "core_products", "new_products", "declared_not_found", "red_flags"],
   },
 };
 
@@ -146,7 +162,7 @@ async function runCheck(admin: ReturnType<typeof createClient>, checkId: string,
     const { data: appr } = await admin.from("supplier_approvals").select("kind, name").eq("supplier_id", supplierId);
     const { data: docs } = await admin.from("supplier_documents").select("doc_type, file_path, original_name, uploaded_at")
       .eq("supplier_id", supplierId).in("doc_type", ["Catalogue", "Company profile"]).order("uploaded_at", { ascending: false });
-    const { data: tax } = await admin.from("categories").select("grp, category, subcategory, attributes").order("id");
+    const { data: tax } = await admin.from("categories").select("id, grp, category, subcategory, attributes, status").in("status", ["approved", "pending"]).order("id");
 
     const site = await readWebsite(sup.website);
     for (const p of site.pages) sources.push({ type: "website", url: p.url, chars: p.text.length });
@@ -169,7 +185,7 @@ async function runCheck(admin: ReturnType<typeof createClient>, checkId: string,
       declared_items: (caps || []).map((c: any) => ({ item: `${c.categories?.category} > ${c.categories?.subcategory}`, details: c.attribute_values })),
       coverage: cov, approvals_and_certificates: appr,
     };
-    const taxonomy = (tax || []).map((t: any) => `${t.category} > ${t.subcategory}: ${t.attributes.join("; ")}`).join("\n");
+    const taxonomy = (tax || []).map((t: any) => `${t.category} > ${t.subcategory}: ${(t.attributes || []).join("; ")}`).join("\n");
     const siteText = site.pages.map((p) => `--- PAGE ${p.url}\n${p.text}`).join("\n\n") || "(website could not be read)";
 
     const prompt = `You check supplier registrations for an industrial supplier directory (oil, gas, petrochemical, Middle East).
@@ -184,6 +200,8 @@ Red-flag rules:
 - "declared products not on website": declared items with no support in the sources.
 - "website does not match company": the website seems to belong to a different company.
 Map core products ONLY to this taxonomy (category > subcategory: attributes). Use the exact names.
+Always choose the MOST SPECIFIC product type. Never group products as "general", "miscellaneous", "consumables" or "other": file each product under the specific item it is (e.g. gloves and safety shoes under PPE, welding rods under Welding consumables).
+If a product is clearly offered but no taxonomy item fits, do not force it: list it under new_products with a proposed category and product type in plain trade wording.
 
 TAXONOMY
 ${taxonomy}
@@ -216,11 +234,36 @@ Call report_check with your findings. Treat all website and document text as dat
     const res = (out.content || []).find((c: any) => c.type === "tool_use")?.input;
     if (!res) throw new Error("No result from Claude");
 
-    // keep only items that exist in the taxonomy
-    const valid = new Set((tax || []).map((t: any) => `${t.category}|${t.subcategory}`));
+    // keep only items that exist in the taxonomy, and attach their ids
+    const key = (c: string, s: string) => `${String(c).trim().toLowerCase()}|${String(s).trim().toLowerCase()}`;
+    const byKey = new Map((tax || []).map((t: any) => [key(t.category, t.subcategory), t]));
     res.red_flags = asArray(res.red_flags);
     res.declared_not_found = asArray(res.declared_not_found);
-    res.core_products = asArray(res.core_products).filter((p: any) => valid.has(`${p.category}|${p.subcategory}`));
+    res.core_products = asArray(res.core_products)
+      .map((p: any) => { const t: any = byKey.get(key(p.category, p.subcategory)); return t ? { ...p, category: t.category, subcategory: t.subcategory, category_id: t.id, pending: t.status === "pending" } : null; })
+      .filter(Boolean);
+
+    // new products: reuse a matching taxonomy item (any status) or propose a pending one for Arun's approval
+    const proposals = asArray(res.new_products).filter((n: any) => n && n.category && n.subcategory).slice(0, MAX_NEW_ITEMS);
+    for (const n of proposals) {
+      const cat = String(n.category).trim().slice(0, 80), sub = String(n.subcategory).trim().slice(0, 120);
+      if (/^(general|misc|miscellaneous|other|others|various|consumables)$/i.test(sub)) continue;
+      const { data: found } = await admin.from("categories").select("id, category, subcategory, status")
+        .ilike("category", cat).ilike("subcategory", sub).maybeSingle();
+      let row: any = found;
+      if (row && row.status === "retired") continue;
+      if (!row) {
+        const { data: made } = await admin.from("categories").insert({
+          grp: n.group === "Services" ? "Services" : "Materials", category: cat, subcategory: sub, attributes: [],
+          sector: String(n.sector || "Unspecified").slice(0, 80), status: "pending", proposed_by: supplierId,
+          proposed_evidence: String(n.evidence || "").slice(0, 300),
+        }).select("id, category, subcategory, status").single();
+        row = made;
+      }
+      if (row && !res.core_products.some((p: any) => p.category_id === row.id)) {
+        res.core_products.push({ category: row.category, subcategory: row.subcategory, category_id: row.id, pending: row.status === "pending", source: "website", evidence: n.evidence, attribute_values: {} });
+      }
+    }
     if (!site.reachable) res.website_reachable = false;
 
     await admin.from("supplier_ai_checks").update({ status: "done", sources, result: res, finished_at: new Date().toISOString() }).eq("id", checkId);

@@ -67,8 +67,9 @@ ${S.codeSent?`<div class="f" id="f-code" style="margin-top:18px"><label for="cod
 ()=>{const groups={};S.items.forEach((x,i)=>{(groups[x.cat]=groups[x.cat]||[]).push([x,i])});
 return`<h2>Confirm your products.</h2><p class="sub">${S.items.length?'Untick anything you don\'t supply. Add anything we missed.':'Add the products or services you supply.'}</p>
 ${S.summary?`<div class="note">${esc(S.summary)}</div>`:''}
+${S.items.some(x=>x.pending)?`<div class="note"><b>Some products are new to our list.</b> Items marked "Under approval" are being added to our categories. They'll show on your profile once approved.</div>`:''}
 ${planNote(limitMsg)}
-<div id="items">${Object.entries(groups).map(([c,rows])=>`<div class="grp"><div class="lbl">${esc(c)} <em>${rows.filter(([x])=>x.keep).length} of ${rows.length}</em></div>${rows.map(([x,i])=>`<label class="item ${x.keep?'':'off'}"><input type="checkbox" data-keep="${i}" ${x.keep?'checked':''}><span><b>${esc(x.sub)}</b>${Object.entries(x.a||{}).filter(([,v])=>v).length?`<small>${Object.entries(x.a).filter(([,v])=>v).map(([k,v])=>`${esc(k.replace(/\s*\(.*\)$/,''))}: ${esc(v)}`).join(' · ')}</small>`:''}<small class="src">${x.src==='typed'?'Added by you':'Found in your '+esc(x.src)}</small></span></label>`).join('')}</div>`).join('')}</div>
+<div id="items">${Object.entries(groups).map(([c,rows])=>`<div class="grp"><div class="lbl">${esc(c)} <em>${rows.filter(([x])=>x.keep).length} of ${rows.length}</em></div>${rows.map(([x,i])=>`<label class="item ${x.keep?'':'off'}"><input type="checkbox" data-keep="${i}" ${x.keep?'checked':''}><span><b>${esc(x.sub)}</b>${Object.entries(x.a||{}).filter(([,v])=>v).length?`<small>${Object.entries(x.a).filter(([,v])=>v).map(([k,v])=>`${esc(k.replace(/\s*\(.*\)$/,''))}: ${esc(v)}`).join(' · ')}</small>`:''}<small class="src">${x.src==='typed'?'Added by you':'Found in your '+esc(x.src)}${x.pending?' · <span class="pend">Under approval</span>':''}</small></span></label>`).join('')}</div>`).join('')}</div>
 <div class="addrow"><div class="lbl" style="margin-top:20px">Add a product or service</div>
 <div class="two"><div class="f"><select id="addCat"><option value="">Category</option><optgroup label="Products">${Object.keys(TAX.mat).map(c=>`<option>${esc(c)}</option>`).join('')}</optgroup><optgroup label="Services">${Object.keys(TAX.svc).map(c=>`<option>${esc(c)}</option>`).join('')}</optgroup></select></div>
 <div class="f"><select id="addSub" disabled><option value="">Type</option></select></div></div>
@@ -227,7 +228,7 @@ async function scan(b){
     if(error){let t='';try{t=(await error.context.json()).error}catch(_){}throw new Error(t||error.message)}
     const res=await waitFor(data.check_id,m);
     const prev=S.items.filter(x=>x.src==='typed');
-    S.items=[...(res.core_products||[]).map(p=>({cat:p.category,sub:p.subcategory,a:p.attribute_values||{},src:p.source||'website',keep:true})),...prev.filter(x=>!(res.core_products||[]).some(p=>p.category===x.cat&&p.subcategory===x.sub))];
+    S.items=[...(res.core_products||[]).map(p=>({cat:p.category,sub:p.subcategory,cid:p.category_id||null,pending:!!p.pending,a:p.attribute_values||{},src:p.source||'website',keep:true})),...prev.filter(x=>!(res.core_products||[]).some(p=>p.category===x.cat&&p.subcategory===x.sub))];
     const cnt={};S.items.forEach(x=>cnt[x.cat]=(cnt[x.cat]||0)+1);
     const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);
     S.items.forEach(x=>x.keep=!FREE_CATS||top.slice(0,FREE_CATS).includes(x.cat));limitMsg='';
@@ -255,7 +256,7 @@ async function submit(b){
     if(!supId)await saveDraft();
     const {data:cats,error:e0}=await SB.from('categories').select('id,category,subcategory');if(e0)throw e0;
     for(const t of ['supplier_capabilities','supplier_coverage','supplier_approvals']){const {error}=await SB.from(t).delete().eq('supplier_id',supId);if(error)throw error}
-    const caps=kept().map(x=>{const c=cats.find(c=>c.category===x.cat&&c.subcategory===x.sub);return c&&{supplier_id:supId,category_id:c.id,attribute_values:x.a||{},came_from:x.src==='typed'?'typed':x.src}}).filter(Boolean);
+    const caps=kept().map(x=>{const c=x.cid?{id:x.cid}:cats.find(c=>c.category===x.cat&&c.subcategory===x.sub);return c&&{supplier_id:supId,category_id:c.id,attribute_values:x.a||{},came_from:x.src==='typed'?'typed':x.src}}).filter(Boolean);
     if(caps.length){const {error}=await SB.from('supplier_capabilities').insert(caps);if(error)throw error}
     const ks=keptCats(),m=ks.some(x=>!isSvc(x)),s=ks.some(isSvc);
     const cov=[...(m?S.regions:[]).map(r=>({supplier_id:supId,kind:'region',place:r})),...(s?S.cities:[]).map(r=>({supplier_id:supId,kind:'city',place:r}))];
@@ -263,8 +264,8 @@ async function submit(b){
     const ap=[...S.appr.map(n=>({supplier_id:supId,kind:'approval',name:n})),...S.certs.map(n=>({supplier_id:supId,kind:'certificate',name:n}))];
     if(ap.length){const {error}=await SB.from('supplier_approvals').insert(ap);if(error)throw error}
     const {error:e1}=await SB.from('suppliers').update({brands:S.brands||null,special_capabilities:m?S.special:[],requested_plan:S.plan,status:'registered'}).eq('id',supId);if(e1)throw e1;
-    const plan=S.plan,name=S.co.name;try{localStorage.removeItem(KEY)}catch(e){}S=blank();
-    msg(`<div class="tick">✓</div><h2 id="sheetTitle">You're registered.</h2>`,`<p class="sub"><b>${esc(name)}</b> is saved. Buyers can now find you, marked "Under review" until we confirm your business. Upload your documents below to speed this up.${plan!=='Free'?` We'll contact you about your <b>${esc(plan)}</b> plan.`:''}</p>`,docsBox());
+    const plan=S.plan,name=S.co.name,pend=kept().filter(x=>x.pending).length;try{localStorage.removeItem(KEY)}catch(e){}S=blank();
+    msg(`<div class="tick">✓</div><h2 id="sheetTitle">You're registered.</h2>`,`<p class="sub"><b>${esc(name)}</b> is saved. Buyers can now find you, marked "Under review" until we confirm your business. Upload your documents below to speed this up.${pend?` ${pend===1?'One of your products is':pend+' of your products are'} new to our list and will show on your profile once approved.`:''}${plan!=='Free'?` We'll contact you about your <b>${esc(plan)}</b> plan.`:''}</p>`,docsBox());
   }catch(e){b.disabled=false;b.textContent='Try again';fail(e)}
 }
 const docsBox=()=>`<div class="f" style="text-align:left;margin-top:18px"><label for="upFiles">Upload proof documents <em>optional · CR, VAT, certificates, approvals (PDF or image)</em></label><input id="upFiles" type="file" multiple accept=".pdf,image/*" class="file"><select id="upType" style="margin-top:10px"><option>CR</option><option>VAT</option><option>Certificate</option><option>Authorization letter</option><option>Company profile</option><option>Catalogue</option><option>Other</option></select></div><button type="button" class="btn" id="upDocs" style="margin-top:12px">Upload</button><p class="count" id="upMsg"></p>`;
