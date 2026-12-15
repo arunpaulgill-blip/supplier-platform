@@ -9,6 +9,7 @@ const LABEL: Record<string, string> = {
   document: "Document uploaded",
   taxonomy: "New product type proposed",
   "profile change": "Live supplier edited profile (back to review)",
+  "buyer approval": "Buyer with free email waiting for approval",
 };
 
 Deno.serve(async () => {
@@ -33,7 +34,7 @@ Deno.serve(async () => {
     for (const s of data ?? []) names[s.id] = [s.name, s.city, s.country].filter(Boolean).join(", ");
   }
   const lines = rows.map((r) =>
-    `• ${LABEL[r.kind] ?? r.kind}: ${names[r.supplier_id] ?? "Unknown supplier"}${r.detail ? ` (${r.detail})` : ""}`);
+    `• ${LABEL[r.kind] ?? r.kind}: ${(r.supplier_id ? names[r.supplier_id] ?? "Unknown supplier" : "Buyer")}${r.detail ? ` (${r.detail})` : ""}`);
   const n = rows.length;
   const text = `${n} item${n === 1 ? "" : "s"} waiting for your review:\n\n${lines.join("\n")}\n\nOpen the admin page: ${ADMIN_PAGE}\n`;
 

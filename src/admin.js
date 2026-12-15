@@ -57,9 +57,9 @@ async function load(){
   }
   document.getElementById('who').innerHTML = `${esc(session.user.email)} · <a href="#" id="out" style="color:var(--blue)">Sign out</a>`;
   document.getElementById('out').onclick = e => { e.preventDefault(); out(); };
-  const {data, error} = await SB.rpc('admin_overview');
-  if (error) { app.innerHTML = `<div class="card">Could not load: ${esc(error.message)}</div>`; return; }
-  D = data; render();
+  const [{data, error}, bq] = await Promise.all([SB.rpc('admin_overview'), SB.rpc('admin_buyers')]);
+  if (error || bq.error) { app.innerHTML = `<div class="card">Could not load: ${esc((error||bq.error).message)}</div>`; return; }
+  D = data; D.buyers = bq.data || []; render();
 }
 async function out(){ await SB.auth.signOut(); D=null; signin(); }
 
@@ -77,14 +77,16 @@ function counts(){
     flags: S.reduce((n,s) => n + s.flags.filter(f => f.outcome==='open').length, 0),
     docs: S.reduce((n,s) => n + s.documents.filter(d => d.check_status==='not checked').length, 0),
     pending: D.pending.length,
+    buyers: D.buyers.filter(b => b.status==='pending approval').length,
     all: S.length
   };
 }
 function render(){
   const c = counts();
-  const T = [['review','To review',c.review],['flags','Red flags',c.flags],['docs','Documents',c.docs],['pending','New product types',c.pending],['all','All suppliers',c.all]];
+  const T = [['review','To review',c.review],['flags','Red flags',c.flags],['docs','Documents',c.docs],['pending','New product types',c.pending],['buyers','Buyers',c.buyers],['all','All suppliers',c.all]];
   let body = '';
   if (TAB==='pending') body = pendingView();
+  else if (TAB==='buyers') body = buyersView();
   else {
     let list = D.suppliers;
     if (TAB==='review') list = list.filter(s => s.status==='registered' || s.status==='under review');
@@ -162,6 +164,18 @@ function pendingView(){
     </div>`).join('');
 }
 
+function buyersView(){
+  if (!D.buyers.length) return `<div class="card empty">No buyers yet.</div>`;
+  const st = b => b.status==='active'?'live':b.status==='rejected'?'hid':'rev';
+  return `<p class="sm mut" style="margin:0 0 12px">Buyers with a company email are active straight away. Free email (Gmail, Yahoo, Hotmail…) waits here for you.</p>` +
+    D.buyers.map(b => `<div class="card"><div class="head" style="cursor:default"><div><h3>${esc(b.company)}</h3>
+      <div class="sm mut">${esc(b.contact_name)}${b.position?', '+esc(b.position):''} · ${esc(b.email)}${b.phone?' · '+esc(b.phone):''}</div>
+      <div class="sm mut">${esc([b.city,b.country,'signed up '+when(b.created_at)].filter(Boolean).join(' · '))}</div></div>
+      <span class="pill ${st(b)}">${esc(b.status)}</span></div>
+      <div class="row" style="margin-top:12px">${b.status!=='active'?`<button class="btn green" data-buyer="active" data-id="${b.id}">Approve</button>`:''}
+      ${b.status!=='rejected'?`<button class="btn ghost" data-buyer="rejected" data-id="${b.id}" style="color:var(--red)">Reject</button>`:''}</div></div>`).join('');
+}
+
 function confirmTwice(b, label){
   if (b.dataset.armed) return true;
   b.dataset.armed = '1'; const old = b.textContent; b.textContent = label;
@@ -175,6 +189,10 @@ function wire(){
     if (b.dataset.warn && !confirmTwice(b, 'Open red flags. Click again to approve')) return;
     if (b.dataset.status==='hidden' && !confirmTwice(b, 'Click again to hide')) return;
     act('admin_set_supplier_status', {p_id:b.dataset.id, p_status:b.dataset.status}, 'Supplier is now '+b.dataset.status+'.');
+  });
+  app.querySelectorAll('[data-buyer]').forEach(b => b.onclick = () => {
+    if (b.dataset.buyer==='rejected' && !confirmTwice(b, 'Click again to reject')) return;
+    act('admin_set_buyer_status', {p_id:b.dataset.id, p_status:b.dataset.buyer}, b.dataset.buyer==='active'?'Buyer approved.':'Buyer rejected.');
   });
   app.querySelectorAll('[data-flag]').forEach(b => b.onclick = () => act('admin_set_flag', {p_id:b.dataset.id, p_outcome:b.dataset.flag}, 'Red flag '+b.dataset.flag+'.'));
   app.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => act('admin_set_document', {p_id:b.dataset.id, p_status:b.dataset.doc}, 'Document marked '+b.dataset.doc+'.'));
