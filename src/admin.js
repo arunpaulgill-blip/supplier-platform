@@ -146,7 +146,8 @@ function pendingView(){
     D.pending.map(k => `<div class="card" data-cat="${k.id}">
       <div class="head" style="cursor:default"><div><h3>${esc(k.category)} › ${esc(k.subcategory)}</h3>
         <div class="sm mut">Proposed by ${esc(k.proposed_by_name||'unknown')} · used by ${k.suppliers_using} supplier${k.suppliers_using==1?'':'s'} · ${esc(k.sector||'no sector')} · ${when(k.created_at)}</div>
-        ${k.proposed_evidence?`<div class="sm" style="margin-top:6px">Evidence: “${esc(k.proposed_evidence)}”</div>`:''}</div>
+        ${k.proposed_evidence?`<div class="sm" style="margin-top:6px">Evidence: “${esc(k.proposed_evidence)}”</div>`:''}
+        ${k.similar?`<div class="sm" style="margin-top:8px;padding:8px 12px;border-radius:10px;background:var(--soft)">Looks similar to <b>${esc(k.similar.category)} › ${esc(k.similar.subcategory)}</b>${k.similar.status==='pending'?' (also pending)':''} <button class="btn ghost" style="padding:4px 12px;margin-left:6px" data-merge-to="${k.similar.id}" data-merge-from="${k.id}">Merge into it</button></div>`:''}</div>
         <span class="pill rev">pending</span></div>
       <div class="sec grid">
         <div><label class="l">Group</label><select class="g"><option ${k.grp==='Materials'?'selected':''}>Materials</option><option ${k.grp==='Services'?'selected':''}>Services</option></select></div>
@@ -191,10 +192,12 @@ function wire(){
     if (!confirmTwice(b, 'Click again to reject')) return;
     act('admin_reject_category', {p_id:+b.dataset.reject}, 'Rejected.');
   });
+  app.querySelectorAll('[data-merge-to]').forEach(b => b.onclick = () =>
+    act('admin_merge_category', {p_id:+b.dataset.mergeFrom, p_target:+b.dataset.mergeTo}, 'Merged. Suppliers moved, and the name kept as a search synonym.'));
   app.querySelectorAll('[data-merge]').forEach(b => b.onclick = () => {
     const t = b.closest('[data-cat]').querySelector('.m').value;
     if (!t) { toast('Choose a type to merge into.'); return; }
-    act('admin_merge_category', {p_id:+b.dataset.merge, p_target:+t}, 'Merged. Suppliers moved to the existing type.');
+    act('admin_merge_category', {p_id:+b.dataset.merge, p_target:+t}, 'Merged. Suppliers moved, and the name kept as a search synonym.');
   });
 }
 
