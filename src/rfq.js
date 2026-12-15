@@ -76,17 +76,21 @@ async function shrinkImage(file){
 // ---------- views ----------
 function mount(ctx){
   ({SB, U, B, app, esc, toast} = ctx);
+  const num = (v, d, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
+  SB.rpc('setting_int', {p_key: 'rfq_max_lines', p_default: 50, p_min: 1, p_max: 100}).then(({data}) => { MAX_LINES = num(data, 50, 1, 100); const s = document.getElementById('maxl'); if (s) s.textContent = MAX_LINES; }, () => {});
+  SB.rpc('setting_int', {p_key: 'rfq_lines_per_page', p_default: 10, p_min: 5, p_max: 50}).then(({data}) => { PER_PAGE = num(data, 10, 5, 50); }, () => {});
   SB.from('categories').select('id,category,subcategory').then(({data}) => { (data || []).forEach(c => CATS[c.id] = `${c.category} › ${c.subcategory}`); });
   composer();
 }
 
-const MAX_LINES = 50, PER_PAGE = 10;
+// limits come from Supabase platform_settings (rfq_max_lines, rfq_lines_per_page); these are the fallbacks
+let MAX_LINES = 50, PER_PAGE = 10;
 let page = 0;
 function composer(){
   clearTimeout(pollTimer); current = null;
   app.innerHTML = `<div class="card" style="max-width:820px;margin:24px auto">
       <h2>What do you need?</h2>
-      <p class="sub">Paste an RFQ or item list, or attach a PDF, Excel, Word file or photo. We'll read it into lines for you to check. Up to ${MAX_LINES} lines per requirement.</p>
+      <p class="sub">Paste an RFQ or item list, or attach a PDF, Excel, Word file or photo. We'll read it into lines for you to check. Up to <span id="maxl">${MAX_LINES}</span> lines per requirement.</p>
       <textarea id="txt" rows="7" placeholder="e.g. 2 x 1/2&quot; ball valve, Class 150, RF, Alloy C276 trim&#10;or paste your whole RFQ here" style="width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--field);font:inherit;resize:vertical"></textarea>
       <div id="flist" class="chips" style="margin-top:10px"></div>
       <div class="row" style="margin-top:12px;justify-content:space-between">
