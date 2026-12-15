@@ -15,7 +15,7 @@ const loadScript = src => loaded[src] || (loaded[src] = new Promise((ok, bad) =>
 }));
 const MAX_MB = 20, MAX_UPLOADS = 6;
 
-let SB, U, B, app, esc, toast, CATS = {}, files = [], current = null, lines = [], removed = [], pollTimer = null, MATCH = {}, openAll = {}, FILTER = 'both';
+let SB, U, B, app, esc, toast, CATS = {}, files = [], current = null, lines = [], removed = [], pollTimer = null, MATCH = {}, openAll = {}, FILTER = 'both', CONTACTS = {};
 const $ = id => document.getElementById(id);
 const sizeMB = f => (f.size / 1048576).toFixed(1);
 const ext = n => (String(n).toLowerCase().match(/\.([a-z0-9]+)$/) || [,''])[1];
@@ -197,7 +197,7 @@ async function open(id, fresh){
     $('back').onclick = composer; return;
   }
   const {data: ls} = await SB.from('rfq_lines').select('*').eq('rfq_id', id).order('line_no');
-  lines = (ls || []).map(l => ({...l})); removed = []; page = 0; MATCH = {}; openAll = {};
+  lines = (ls || []).map(l => ({...l})); removed = []; page = 0; MATCH = {}; openAll = {}; CONTACTS = {};
   if (r.status === 'confirmed') {
     const {data: m, error: me} = await SB.rpc('match_rfq', {p_rfq: id});
     if (!me && m) { (m.lines || []).forEach(x => MATCH[x.line_id] = x); MATCH._n = (m.lines || []).length; } else MATCH._error = true;
@@ -266,6 +266,7 @@ function drawLines(done){
   if (done) {
     box.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { openAll[b.dataset.all] = true; drawLines(true); });
     box.querySelectorAll('[data-src]').forEach(b => b.onclick = () => { FILTER = b.dataset.src; drawTop(); drawLines(true); });
+    wireContacts(box);
     return;
   }
   box.querySelectorAll('[data-f]').forEach(el => el.oninput = () => {
@@ -296,7 +297,8 @@ function matchBlock(l){
       <b class="sm">${esc(x.name)}</b><span class="sm mut">${esc([x.city, x.country].filter(Boolean).join(', '))} · ${esc(x.type || '')}</span>
       ${x.under_review ? '<span class="pill">Under review</span>' : ''}
       ${!x.local && x.serves_delivery ? `<span class="pill" style="border-color:var(--green);color:var(--green)">Delivers to ${esc(deliveryCountry())}</span>` : ''}
-      ${x.unconfirmed?.length ? `<span class="sm mut">Unconfirmed: ${x.unconfirmed.map(esc).join(', ')}</span>` : ''}</div>`).join('')}
+      ${x.unconfirmed?.length ? `<span class="sm mut">Unconfirmed: ${x.unconfirmed.map(esc).join(', ')}</span>` : ''}
+      <span style="margin-left:auto">${contactBit(x.supplier_id)}</span></div>`).join('')}
     ${!all && vis.length > 5 ? `<button class="x" data-all="${l.id}" style="font-size:13px">Show all ${vis.length}</button>` : ''}
     <div class="sm mut" style="margin-top:4px">Size, rating and material: confirm with the supplier.</div></div>`;
 }
@@ -326,7 +328,7 @@ function drawTop(){
         <th style="padding:6px 8px 6px 0">Supplier</th><th style="padding:6px 8px">Location</th><th style="padding:6px 8px">Covers</th>
         <th style="padding:6px 8px;color:var(--green)">Exact</th><th style="padding:6px 8px;color:var(--amber)">Partial</th><th style="padding:6px 8px">Category-level</th></tr></thead>
       <tbody>${top.map(c => `<tr style="border-top:1px solid var(--line)">
-        <td style="padding:8px 8px 8px 0"><b>${esc(c.x.name)}</b>${c.x.under_review ? ' <span class="pill">Under review</span>' : ''}<div class="sm mut">${esc(c.x.type || '')}</div></td>
+        <td style="padding:8px 8px 8px 0"><b>${esc(c.x.name)}</b>${c.x.under_review ? ' <span class="pill">Under review</span>' : ''}<div class="sm mut">${esc(c.x.type || '')}</div><div style="margin-top:4px">${contactBit(c.x.supplier_id)}</div></td>
         <td style="padding:8px">${esc([c.x.city, c.x.country].filter(Boolean).join(', '))}${!c.x.local && c.x.serves_delivery ? `<div class="sm" style="color:var(--green)">Delivers to ${esc(deliveryCountry())}</div>` : ''}</td>
         <td style="padding:8px;white-space:nowrap"><b>${c.total} of ${n}</b> lines<div class="sm mut" title="Line numbers">Lines ${c.lines.sort((a, b) => a - b).join(', ')}</div></td>
         <td style="padding:8px">${c.exact || '–'}</td><td style="padding:8px">${c.partial || '–'}</td><td style="padding:8px">${c.category || '–'}</td></tr>`).join('')}</tbody>
@@ -335,6 +337,28 @@ function drawTop(){
     <h3 style="font-size:16px;margin:18px 0 0">Suppliers per line</h3>`;
   box.innerHTML = filt + table;
   box.querySelectorAll('[data-src]').forEach(b => b.onclick = () => { FILTER = b.dataset.src; drawTop(); drawLines(true); });
+  wireContacts(box);
+}
+
+// ---- 4.3 Show contact: details come from the database only for suppliers in this buyer's results; each first view is counted ----
+function contactBit(id){
+  const c = CONTACTS[id];
+  if (!c) return `<button class="btn ghost" data-sc="${esc(id)}" style="padding:4px 12px;font-size:13px">Show contact</button>`;
+  const subj = encodeURIComponent(`Request for quotation: ${current.title || 'our requirement'}`);
+  const web = c.website ? String(c.website).replace(/^https?:\/\//i, '') : '';
+  return `<span class="sm" style="display:inline-block;text-align:left;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field)">
+    ${c.contact_name ? `<b>${esc(c.contact_name)}</b>${c.position ? ` · ${esc(c.position)}` : ''}<br>` : ''}
+    ${c.email ? `<a href="mailto:${esc(c.email)}?subject=${subj}">${esc(c.email)}</a>` : ''}${c.phone ? ` · <a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a>` : ''}
+    ${web ? `<br><a href="${esc(/^https?:/i.test(c.website) ? c.website : 'https://' + c.website)}" target="_blank" rel="noopener">${esc(web)}</a>` : ''}</span>`;
+}
+function wireContacts(root){
+  root.querySelectorAll('[data-sc]').forEach(b => b.onclick = async () => {
+    b.disabled = true; b.textContent = 'Loading…';
+    const {data, error} = await SB.rpc('show_contact', {p_rfq: current.id, p_supplier: b.dataset.sc});
+    if (error) { b.disabled = false; b.textContent = 'Show contact'; toast(error.message || 'Could not load the contact.'); return; }
+    CONTACTS[b.dataset.sc] = data;
+    drawTop(); drawLines(true);
+  });
 }
 
 // Step 1 done: check the lines, save edits, then go to the quick questions
