@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Supplier Registration</title>
-<meta name="claude:search" content="A live supplier registration page for an industrial oil, gas and petrochemical supplier network. Suppliers enter company details and type, verify a company email with a 6-digit code, run an AI quick scan of their website that suggests products, confirm up to three free categories, then add regions, approvals and a plan. Clean Apple-style onboarding wizard.">
+<meta name="claude:search" content="A live supplier registration page for an industrial oil, gas and petrochemical supplier network. Suppliers enter company details and type, verify a company email with a 6-digit code, run an AI quick scan of their website that suggests products, confirm their categories, then add regions, approvals and a plan. Clean Apple-style onboarding wizard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -151,7 +151,7 @@ const REGIONS=['Saudi Arabia','UAE','Kuwait','Qatar','Bahrain','Oman','Iraq','Eg
 const APPROVALS=['SABIC','Saudi Aramco','SATORP','YASREF','Sadara','Ma\'aden','ADNOC','KNPC','QatarEnergy','PDO'];
 const CERTS=['ISO 9001','ISO 14001','ISO 45001','API 6D','API 600','API 6A','API Q1','CE / PED','ATEX','EN 10204 3.1'];
 const STEPS=['Company','What you do','Company email','Quick scan','Confirm products','Where you work','Approvals','Review'];
-const FREE_CATS=3;
+let FREE_CATS=0; // free category limit: read from platform_settings; 0 = off
 const blank=()=>({step:0,co:{},email:'',type:'',items:[],summary:'',scanned:false,regions:[],cities:[],special:[],appr:[],certs:[],brands:'',plan:'Free',agree:false});
 let S=blank();
 try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.co)S={...S,...v}}catch(e){}
@@ -167,7 +167,7 @@ const kept=()=>S.items.filter(x=>x.keep);
 const keptCats=()=>[...new Set(kept().map(x=>x.cat))];
 const verified=()=>!!session&&(session.user.email||'').toLowerCase()===S.email.trim().toLowerCase();
 const paid=()=>S.plan!=='Free';
-const planNote=(warn)=>{const n=keptCats().length;
+const planNote=(warn)=>{if(!FREE_CATS)return '';const n=keptCats().length;
   return `<div class="note" id="planNote"><b>Free listing: up to ${FREE_CATS} categories.</b> Buyers find you in the categories you keep here. Want to be found in more? Paid plans list unlimited categories. <button type="button" class="link" id="seePlans">See plans</button>
   <div class="count" style="margin-top:6px">${n} of ${FREE_CATS} categories used.</div>
   ${warn?`<div class="err" style="display:block;margin-top:6px">${warn}</div>`:''}
@@ -260,7 +260,7 @@ function validate(){
   if(S.step===0){req('name',S.co.name?.trim());req('country',S.co.country);req('city',S.co.city?.trim());req('web',dom(S.co.web).includes('.'));req('phone',(S.co.phone||'').replace(/\D/g,'').length>=7)}
   if(S.step===1){ok=!!S.type;$('typeErr').style.display=ok?'none':'block'}
   if(S.step===2)ok=verified();
-  if(S.step===4){const k=kept().length>0;$('itemErr').style.display=k?'none':'block';const lim=keptCats().length<=FREE_CATS;if(!lim)$('planNote').scrollIntoView({behavior:'smooth',block:'center'});ok=k&&lim}
+  if(S.step===4){const k=kept().length>0;$('itemErr').style.display=k?'none':'block';const lim=!FREE_CATS||keptCats().length<=FREE_CATS;if(!lim)$('planNote').scrollIntoView({behavior:'smooth',block:'center'});ok=k&&lim}
   if(S.step===5){const c=keptCats(),m=c.some(x=>!isSvc(x)),s=c.some(isSvc);const r=!m||S.regions.length>0,ci=!s||S.cities.length>0;if(m)$('regErr').style.display=r?'none':'block';if(s)$('cityErr').style.display=ci?'none':'block';ok=r&&ci}
   if(S.step===7){ok=S.agree;$('agreeErr').style.display=ok?'none':'block'}
   if(!ok){const b=panel.querySelector('.bad input,.bad select');b&&b.focus()}
@@ -284,7 +284,7 @@ panel.addEventListener('change',e=>{const t=e.target;
   if(t.id==='country'){S.co.country=t.value;$('f-country').classList.remove('bad')}
   if(t.id==='agree'){S.agree=t.checked;$('agreeErr').style.display='none'}
   if(t.dataset.keep!==undefined){const x=S.items[+t.dataset.keep];limitMsg='';
-    if(t.checked&&!keptCats().includes(x.cat)&&keptCats().length>=FREE_CATS){t.checked=false;limitMsg=LIMIT;render();$('planNote').scrollIntoView({behavior:'smooth',block:'center'});return}
+    if(FREE_CATS&&t.checked&&!keptCats().includes(x.cat)&&keptCats().length>=FREE_CATS){t.checked=false;limitMsg=LIMIT;render();$('planNote').scrollIntoView({behavior:'smooth',block:'center'});return}
     x.keep=t.checked;render();return}
   if(t.id==='addCat'){const s=$('addSub'),c=t.value,subs=Object.keys(CATS[c]||{});s.innerHTML=`<option value="">Type</option>${subs.map(x=>`<option>${esc(x)}</option>`).join('')}`;s.disabled=!c;if(isSvc(c))s.value=c}
   save()});
@@ -297,7 +297,7 @@ panel.addEventListener('click',async e=>{const b=e.target.closest('button');if(!
   if(b.id==='scanWeb')return scan(b);
   if(b.id==='seePlans')return openPlans(false);
   if(b.id==='addItem'){const c=$('addCat').value,s=$('addSub').value;if(!c||!s)return;limitMsg='';
-    if(!keptCats().includes(c)&&keptCats().length>=FREE_CATS){limitMsg=LIMIT;render();$('planNote').scrollIntoView({behavior:'smooth',block:'center'});return}if(!S.items.some(x=>x.cat===c&&x.sub===s))S.items.push({cat:c,sub:s,a:{},src:'typed',keep:true});else S.items.find(x=>x.cat===c&&x.sub===s).keep=true;render();return}
+    if(FREE_CATS&&!keptCats().includes(c)&&keptCats().length>=FREE_CATS){limitMsg=LIMIT;render();$('planNote').scrollIntoView({behavior:'smooth',block:'center'});return}if(!S.items.some(x=>x.cat===c&&x.sub===s))S.items.push({cat:c,sub:s,a:{},src:'typed',keep:true});else S.items.find(x=>x.cat===c&&x.sub===s).keep=true;render();return}
 });
 
 const veil=$('veil'),sheet=$('sheet');
@@ -305,8 +305,8 @@ const msg=(t,sub,extra='')=>{sheet.innerHTML=`<div class="done">${t}${sub}${extr
 const fail=e=>msg(`<h2 id="sheetTitle">Something went wrong.</h2>`,`<p class="sub">${esc(e&&e.message||e)}</p>`,`<button type="button" class="btn" id="closeS">Close</button>`);
 let finalPick=false;
 function openPlans(final){finalPick=final;
-  const P=[['Free','',`Listed after review · up to ${FREE_CATS} categories · appears in matching results`],['Gold','g',`Verified badge after document checks · unlimited categories · buyers' first trust signal`],['Sponsored','s',`Top 5 placement in relevant buyer searches · unlimited categories · monthly visibility report`]];
-  sheet.innerHTML=`<h2 id="sheetTitle">Choose your listing.</h2><p class="sub">Paid plans open soon. Choose one and we'll contact you with prices before you pay anything. Until then, every listing shows up to ${FREE_CATS} categories.</p>
+  const P=[['Free','',`Appears in matching results${FREE_CATS?` · up to ${FREE_CATS} categories`:''}`],['Gold','g',`Verified badge after document checks · buyers' first trust signal`],['Sponsored','s',`Top 5 placement in relevant buyer searches · monthly visibility report`]];
+  sheet.innerHTML=`<h2 id="sheetTitle">Choose your listing.</h2><p class="sub">Paid plans open soon. Choose one and we'll contact you with prices before you pay anything.</p>
   <div class="opts">${P.map(([n,c,d])=>`<button type="button" class="opt plan ${S.plan===n?'on':''}" data-plan="${n}" aria-pressed="${S.plan===n}"><span class="dot"></span><span><b>${n}${c?`<span class="tag ${c}">${c==='g'?'Verified':'Ad'}</span>`:''}</b><small>${d}</small></span></button>`).join('')}</div>
   <div class="nav"><button type="button" class="btn ghost" id="closeS">Back</button><button type="button" class="btn" id="confirmS">${final?`Submit with ${S.plan}`:`Use ${S.plan}`}</button></div>`;
   veil.classList.add('show');$('confirmS').focus();
@@ -365,8 +365,8 @@ async function scan(b){
     const prev=S.items.filter(x=>x.src==='typed');
     S.items=[...(res.core_products||[]).map(p=>({cat:p.category,sub:p.subcategory,a:p.attribute_values||{},src:p.source||'website',keep:true})),...prev.filter(x=>!(res.core_products||[]).some(p=>p.category===x.cat&&p.subcategory===x.sub))];
     const cnt={};S.items.forEach(x=>cnt[x.cat]=(cnt[x.cat]||0)+1);
-    const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,FREE_CATS);
-    S.items.forEach(x=>x.keep=top.includes(x.cat));limitMsg='';
+    const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);
+    S.items.forEach(x=>x.keep=!FREE_CATS||top.slice(0,FREE_CATS).includes(x.cat));limitMsg='';
     S.summary=res.summary||'';S.scanned=true;
     const br=[...new Set((res.core_products||[]).flatMap(p=>p.brands||[]))];if(br.length&&!S.brands)S.brands=br.slice(0,12).join(', ');
     busy=false;go(4);
@@ -399,7 +399,7 @@ async function submit(b){
     if(ap.length){const {error}=await SB.from('supplier_approvals').insert(ap);if(error)throw error}
     const {error:e1}=await SB.from('suppliers').update({brands:S.brands||null,special_capabilities:m?S.special:[],requested_plan:S.plan,status:'registered'}).eq('id',supId);if(e1)throw e1;
     const plan=S.plan,name=S.co.name;try{localStorage.removeItem(KEY)}catch(e){}S=blank();
-    msg(`<div class="tick">✓</div><h2 id="sheetTitle">You're registered.</h2>`,`<p class="sub"><b>${esc(name)}</b> is saved. Your profile goes live after review.${plan!=='Free'?` We'll contact you about your <b>${esc(plan)}</b> plan.`:''}</p>`,docsBox());
+    msg(`<div class="tick">✓</div><h2 id="sheetTitle">You're registered.</h2>`,`<p class="sub"><b>${esc(name)}</b> is saved. Buyers can now find you, marked "Under review" until we confirm your business. Upload your documents below to speed this up.${plan!=='Free'?` We'll contact you about your <b>${esc(plan)}</b> plan.`:''}</p>`,docsBox());
   }catch(e){b.disabled=false;b.textContent='Try again';fail(e)}
 }
 const docsBox=()=>`<div class="f" style="text-align:left;margin-top:18px"><label for="upFiles">Upload proof documents <em>optional · CR, VAT, certificates, approvals (PDF or image)</em></label><input id="upFiles" type="file" multiple accept=".pdf,image/*" class="file"><select id="upType" style="margin-top:10px"><option>CR</option><option>VAT</option><option>Certificate</option><option>Authorization letter</option><option>Company profile</option><option>Catalogue</option><option>Other</option></select></div><button type="button" class="btn" id="upDocs" style="margin-top:12px">Upload</button><p class="count" id="upMsg"></p>`;
@@ -409,16 +409,16 @@ async function uploadDocs(b){
   for(const f of fs){if(f.size>20*1024*1024){m.textContent=`${f.name} is over 20 MB.`;continue}try{await uploadFile(f,t);ok++}catch(e){}}
   m.textContent=`${ok} of ${fs.length} uploaded.`;b.disabled=false;
 }
-function showRegistered(sup){msg(`<div class="tick">✓</div><h2 id="sheetTitle">You're registered.</h2>`,`<p class="sub"><b>${esc(sup.name||S.co.name)}</b> is ${sup.status==='live'?'live':'waiting for review'}.</p>`,docsBox())}
+function showRegistered(sup){msg(`<div class="tick">✓</div><h2 id="sheetTitle">You're registered.</h2>`,`<p class="sub"><b>${esc(sup.name||S.co.name)}</b> is ${sup.status==='live'?'live':'visible to buyers as "Under review" while we confirm your business'}.</p>`,docsBox())}
 
-// ---- on load: resume a signed-in supplier ----
-if(SB){SB.auth.getSession().then(async({data})=>{session=data.session;if(!session){render();return}
+// ---- on load: read settings, then resume a signed-in supplier ----
+if(SB){SB.from('platform_settings').select('value').eq('key','free_category_limit').maybeSingle().then(({data})=>{FREE_CATS=+(data&&data.value)||0}).catch(()=>{}).finally(()=>SB.auth.getSession().then(async({data})=>{session=data.session;if(!session){render();return}
   const {data:ex}=await SB.from('suppliers').select('id,name,status,country,city,website,phone,supplier_type').limit(1);
   if(ex&&ex.length){supId=ex[0].id;
     if(ex[0].status!=='draft')return showRegistered(ex[0]);
     if(!S.co.name){const x=ex[0];S.co={name:x.name,country:x.country,city:x.city,web:x.website,phone:x.phone};S.type=x.supplier_type;S.email=session.user.email}
     if(S.step<3&&verified())S.step=3}
-  render()})}else render();
+  render()}))}else render();
 }
 
 </script>
