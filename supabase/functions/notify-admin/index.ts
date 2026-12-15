@@ -1,6 +1,6 @@
 // Emails Arun when a supplier registers, uploads a document, or the AI proposes a new taxonomy item.
 // Safe to call by anyone: it only sends what is waiting in admin_notifications, once.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 
 const ADMIN_PAGE = "https://arunpaulgill-blip.github.io/supplier-platform/admin.html";
