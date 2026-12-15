@@ -101,9 +101,13 @@ function home(){
       <p class="sm mut">Have a company email? Sign out and sign in with it to start straight away.</p>`;
   else if (b.status === 'rejected') body = `<h2>We couldn't approve this account.</h2>
       <p class="sub">Please sign in with your company email, or contact us if you think this is a mistake.</p>`;
-  else body = `<h2>Welcome, ${esc(b.contact_name.split(' ')[0])}.</h2>
-      <p class="sub">${esc(b.company)} · ${esc([b.city,b.country].filter(Boolean).join(', '))}</p>
-      <div class="note" style="margin-top:12px"><b>Send a requirement:</b> paste an RFQ or upload a PDF, Excel, Word file or photo, and we'll find matching suppliers. This opens in the next update.</div>`;
+  else {
+    $('who').innerHTML = `${esc(b.company)} · <a href="#" id="editme">My details</a> · <a href="#" id="out">Sign out</a>`;
+    $('out').onclick = e => { e.preventDefault(); out(); };
+    $('editme').onclick = e => { e.preventDefault(); form(true); };
+    window.RFQ.mount({SB, U, B, app, esc, toast});
+    return;
+  }
   app.innerHTML = `<div class="card" style="max-width:620px;margin:30px auto">${body}
     <div class="row" style="margin-top:16px"><button class="btn ghost" id="edit">Edit my details</button></div></div>`;
   $('edit').onclick = () => form(true);
