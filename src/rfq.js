@@ -317,7 +317,7 @@ function questionList(){
     {k: 'delivery', req: true, q: svc ? 'Where is the job?' : 'Where should it be delivered?', place: true,
      opts: places.map(d => [placeText(d), placeText(d), d])},
     {k: 'source_from', req: true, q: 'Where should suppliers come from?',
-     opts: svc ? [['local', `Local (in ${country})`], ['both', 'Local or from abroad']]
+     opts: svc ? [['local', `Local (in ${country})`]] // plan: services are local, no International option
                : [['local', `Local (in ${country})`], ['international', 'International'], ['both', 'Both']]},
     !svc && {k: 'incoterms', q: 'Delivery terms (Incoterms)?', opts: INCO.map(x => [x, x]), type: 'Or type, e.g. DDP Jubail'},
     {k: 'makes', q: 'Any approved makes or brands?', opts: [['Any make', 'Any make is fine'], ...(brands.length ? [[`As in the RFQ: ${brands.join(', ')}`, `As in the RFQ (${brands.join(', ')})`]] : [])], type: 'Or list them, e.g. Fisher, Cameron'},
